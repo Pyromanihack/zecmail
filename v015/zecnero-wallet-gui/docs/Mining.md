@@ -19,7 +19,17 @@ The list is an offline snapshot from the [Zecnero pool directory](https://zecner
 
 ## Telemetry
 
-The process runs with one explicit pool configuration. The frontend sees sanitized numerical job, rate, share and latency data. The three-stage animation illustrates activity. It does not capture raw CPU instructions. Credit history includes only positive direct coinbase entries in recent wallet history. A share is not a payment. Pooled payments are ordinary transfers and cannot reliably be classified using this data. The app does not invent earnings, network hashrate, temperatures or power draw.
+The desktop view reads the local CPU model independently of the miner. The thread count in the header shows the worker count reported by the engine next to the number of logical threads available to the application. The dashboard uses a filtered stream of job announcements, difficulty, dataset readiness, worker memory, huge pages, 10-second hashrate samples and share responses. A stale sample or lost connection stops the flow. An accepted share does not establish that a payout occurred. Wallet credits list direct block rewards only.
+
+Select any of the five stages to inspect it. The animation represents job input, scratchpad memory, VM execution, the v2 commitment and the pool target. A blue sweep indicates a new job. Green and red responses correspond to accepted and rejected shares. Program markers and memory movement are slowed-down illustrations. The miner does not expose a live instruction trace, nonce values or per-thread memory addresses to this display. Pause FX freezes the view only. Use Stop mining to stop the engine.
+
+The visual follows the [Zecnero key schedule](https://docs.zecnero.org/docs/pool-operators/key-schedule), [Stratum submission rules](https://docs.zecnero.org/docs/pool-operators/stratum-and-submit) and [RandomX v2 design](https://github.com/tevador/RandomX/blob/v2.0.1/doc/design_v2.md).
+
+## Local demo and languages
+
+The HTML demo runs offline with sample events. The optional `--local-cpu` build argument records the build machine’s model and logical thread count in that file. Omit it for a generic sample CPU. A browser opening the file later does not probe that computer for its CPU model. Neither mode launches a miner.
+
+English, Simplified Chinese, Korean, French, Japanese, Italian and German are available. The built-in dictionaries translate UI text locally. User messages, addresses, numeric values and unrecognized backend errors keep their original content.
 
 ## Verification
 
@@ -29,9 +39,12 @@ From `v015/zecnero-wallet-gui` run the following with the project dependencies i
 
 ```sh
 node --test tools/mining-provenance.test.cjs
+node --test tools/extended-languages.test.cjs
+node tools/wallet-icons.cjs
+node tools/card-fee.cjs
 node tools/mining-preview.cjs Zecmail-Mining-Demo.html
 node tools/mining-ui.test.cjs .
 cargo test --release --locked --manifest-path src-tauri/Cargo.toml --bin zecnero-wallet-gui -- mining::
 ```
 
-Browser tests require Playwright. Rust tests use a harmless child process. Test builds disallow real miner startup and downloads. There has been no live mining, payout test, production release signing, macOS build or Linux execution test for this preview.
+Browser tests require Playwright. Rust tests use an inert child process. Test builds disallow real miner startup and downloads. This unsigned Windows preview has had no live mining, payout test, macOS build or Linux execution test.

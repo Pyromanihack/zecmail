@@ -2,7 +2,7 @@
  * retrieve previews or write to the clipboard while rendering a message. */
 (() => {
   'use strict';
-  const tr = (en,zh,ko) => ({'zh-CN':zh, ko}[document.documentElement.lang] || en);
+  const tr = (en,zh,ko) => ({'zh-CN':zh, ko}[document.documentElement.lang] || globalThis.ZecI18n?.t?.(en) || en);
   const controls = /[\p{Cc}\p{Cf}\u2028\u2029\uFFFD]/u;
   const hidden = /[\p{Cc}\p{Cf}\u2028\u2029\uFFFD]/gu;
   const international = new WeakSet();

@@ -2,6 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s));
 const dict={
+ ...MiningProcess.labels,
 Wallet:['钱包','지갑'],Inbox:['收件箱','받은 편지함'],Compose:['写邮件','편지 쓰기'],Contacts:['联系人','연락처'],Community:['社区','커뮤니티'],Mining:['挖矿','채굴'],Settings:['设置','설정'],'Lock wallet':['锁定钱包','지갑 잠금'],
 Worker:['矿工名','작업자'],Uptime:['运行时长','가동 시간'],Hashrate:['实时算力','해시레이트'],Accepted:['接受份额','승인된 셰어'],Rejected:['拒绝份额','거부된 셰어'],Jobs:['收到任务','작업 수'],'CPU threads':['CPU 线程','CPU 스레드'],
 'Mining process':['挖矿过程','채굴 과정'],illustration:['运行状态驱动的示意图','상태 기반 시각화','Status visualization'],'RandomX VM':['随机程序','가상 머신'],Scratchpad:['内存读写','메모리 접근'],'Target check':['目标校验','목표 확인'],
@@ -51,14 +52,16 @@ const demo=!!window.MiningPreview,apiCall=(op,extra={})=>demo?window.MiningPrevi
 const key='zecmail.mining.active',langKey='zecmail.ui.locale.v1';
 let language=demo?'zh-CN':'en';
 if(!demo)try{language=localStorage.getItem(langKey)||'en';}catch{}
-const t=k=>dict[k]?.[language==='zh-CN'?0:language==='ko'?1:2]||k;
+const extended=['fr','ja','it','de'];
+if(!['en','zh-CN','ko',...extended].includes(language))language='en';
+const t=k=>window.ZecMiningLang?.[k]?.[extended.indexOf(language)]||dict[k]?.[language==='zh-CN'?0:language==='ko'?1:2]||k;
 const label=(name,s)=>$(name).textContent=s;
 const node=(tag,s,cl='')=>{const n=document.createElement(tag);n.textContent=s;n.className=cl;return n;};
 const put=(n,value)=>label(n,value??'—');
 const time=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
 const hash=n=>n==null?'—':n>=1e6?(n/1e6).toFixed(2)+' MH/s':n>=1000?(n/1000).toFixed(2)+' kH/s':n.toFixed(1)+' H/s';
 const error=e=>{const id=e?.message||e;$('notice').hidden=!e;label('notice',e?t(Object.hasOwn(dict,id)?id:'failed'):'');};
-const machine=MiningVisual.attach($('machine'));
+const machine=MiningProcess.mount({t,hash,demo});
 let state,mode='pool',tier='eco',last={},running=false,busy=false,review,polling=false,formReady=false;
 const target=()=>$('server').value.trim().toLowerCase();
 const bridge=()=>mode==='solo'&&$('bridge').checked;
@@ -110,7 +113,10 @@ function translate(){
 }
 $('language').onchange=()=>{
  language=$('language').value;if(!demo)try{localStorage.setItem(langKey,language);}catch{}
- translate();paint(last);
+ translate();
+ if(state)paint(last);
+ const noCredits=$('rewards').querySelector('p');
+ if(noCredits)noCredits.textContent=t('No recent credits');
 };
 function choose(host,port,tls){
  $('bridge').checked=false;
@@ -265,20 +271,22 @@ function paint(s){
  put('height',s.height?'#'+s.height.toLocaleString('en-US'):null);
  label('uptime',time(s.uptime_secs||0));
  trend(active?s.history||[]:[]);
- machine.update({state:active?'running':'idle',threads:s.threads||0,hashrate:s.hashrate||0,accepted:s.accepted||0});
+ machine.update(s,state);
  $('events').replaceChildren();
  if(!s.events?.length)$('events').append(node('p',t('No events yet')));
  for(const e of (s.events||[]).slice(-12).reverse()){
    const el=node('div','',e.kind==='accepted'?'good':['rejected','error','disconnected'].includes(e.kind)?'bad':'');
-   el.append(node('time',time(e.at_secs)),t(e.kind),e.value==null?'':' '+(e.kind==='speed'?hash(e.value):e.value));$('events').append(el);
+   el.append(node('time',time(e.at_secs)),t(e.kind),e.value==null?'':' '+(e.kind==='speed'?hash(e.value):e.value+(e.kind==='dataset_ready'?' ms':'')));$('events').append(el);
  }
  update();
 }
+let change=0;
 async function poll(){
  if(!state||polling||busy)return;
+ const version=change;
  polling=true;
  try{
-   const r=await apiCall('status');if(busy)return;
+   const r=await apiCall('status');if(busy||version!==change)return;
    paint(r.snapshot);put('tip',r.tip?'#'+r.tip.toLocaleString('en-US'):null);put('peers',r.peers);
    $('rewards').replaceChildren();
    if(!r.rewards.length)$('rewards').append(node('p',t('No recent credits')));
@@ -286,7 +294,7 @@ async function poll(){
      const s=String(amount).padStart(9,'0');
      line($('rewards'),'#'+height,(s.slice(0,-8)+'.'+s.slice(-8)).replace(/\.?0+$/,'')+' ZMR');
    }
- }catch(e){if(!demo&&e.message==='locked')go('index.html');else error(e);}
+ }catch(e){if(version===change){machine.offline();if(!demo&&e.message==='locked')go('index.html');else error(e);}}
  finally{polling=false;}
 }
 async function init(){
@@ -303,6 +311,13 @@ async function init(){
  await poll();
 }
 translate();
-init().then(()=>{const id=setInterval(poll,1600);window.addEventListener('pagehide',()=>{clearInterval(id);machine.destroy();});})
+for(const el of [$('action'),$('confirm')])el.addEventListener('click',()=>change++,true);
+if(demo) for(const button of $$('[data-fire]'))button.onclick=async()=>{
+ if(!running||busy)return;
+ change++;
+ const frame=await apiCall('example',{kind:button.dataset.fire});
+ paint(frame);
+};
+init().then(()=>{const id=setInterval(poll,demo?500:900);window.addEventListener('pagehide',()=>{clearInterval(id);machine.destroy();});})
  .catch(e=>{error(e);if(!demo&&e.message==='locked')go('index.html');});
 })();

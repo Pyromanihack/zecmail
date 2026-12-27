@@ -241,7 +241,7 @@
   };
   const t = key => {
     const lang = root.ZecI18n?.locale?.() || document.documentElement.lang;
-    return words[key]?.[lang === 'zh-CN' ? 0 : lang.startsWith('ko') ? 1 : -1] || key;
+    return words[key]?.[lang === 'zh-CN' ? 0 : lang.startsWith('ko') ? 1 : -1] || root.ZecI18n?.t?.(key) || key;
   };
   const icons = {
     brush: 'M15 5l4 4M5 15 17 3q1-1 2 0l2 2q1 1 0 2L9 19l-6 2zM5 15l4 4',

@@ -122,7 +122,9 @@
   function tone(c) { return c.close > c.open ? gold : c.close < c.open ? copper : ivory; }
   function mount(container, trades, {network}={}) {
     const lang = root.ZecI18n?.locale?.() || document.documentElement.lang;
-    const t = name => catalog[name][/^zh/i.test(lang) ? 1 : /^ko/i.test(lang) ? 2 : 0];
+    const t = name => /^zh/i.test(lang) ? catalog[name][1] : /^ko/i.test(lang) ? catalog[name][2] :
+      (/^(fr|ja|de|it)\b/.test(lang) && (name==='open'||name==='close') ?
+        root.ZecI18n?.t?.('Chart '+name) : root.ZecI18n?.t?.(catalog[name][0])) || catalog[name][0];
     let data = normalize(trades), period = 'day', demo = false, bars = [], end, focus = -1;
     let graph, canvas, head, values, previous, latest, buttons, observer, points = [], frame = 0;
     let disposed = false, cross = null;

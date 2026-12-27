@@ -62,7 +62,8 @@
       'Zecmail Masquerade이 설정한 IPFS 노드나 게이트웨이에서 암호문을 가져와 콘텐츠 ID를 확인하고 메시지에 담긴 키로 이 기기에서 파일을 복호화합니다.'
     ]
   };
-  const tr = key => words[key][{'zh-CN':1,ko:2}[document.documentElement.lang] || 0];
+  const tr = key => words[key][{'zh-CN':1,ko:2}[document.documentElement.lang]] ||
+    globalThis.ZecI18n?.t?.(words[key][0]) || words[key][0];
   const clean = text => text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'\uFFFD');
   function node(tag, cls, ...children) {
     const el = document.createElement(tag);

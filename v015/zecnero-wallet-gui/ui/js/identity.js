@@ -63,7 +63,7 @@
             button.textContent = ({
                 'zh-CN': '管理 Z 身份',
                 'ko-KR': 'Z 신원 관리'
-            })[window.ZecI18n.locale()] || 'Manage Z identity';
+            })[window.ZecI18n.locale()] || window.ZecI18n.t('Manage Z identity');
             button.addEventListener('click', () => {
                 if (!window.zecmailSending) window.ZID.open();
             });

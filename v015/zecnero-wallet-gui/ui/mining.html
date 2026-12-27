@@ -6,6 +6,7 @@
 <link rel="icon" href="assets/zecmail.svg">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="css/mining.css">
+<link rel="stylesheet" href="css/mining-process.css">
 </head><body>
 <aside>
   <div class="brand"><img src="assets/zecmail.svg" alt=""><div>Zecmail<small>Masquerade</small></div></div>
@@ -20,7 +21,7 @@
     <button data-page="settings.html?from=wallet"><img src="assets/icons/settings.svg" alt=""><span data-i="Settings"></span></button>
   </nav>
   <div class="end">
-    <select id="language" aria-label="Language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ko">한국어</option></select>
+    <select id="language" aria-label="Language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ko">한국어</option><option value="fr">Français</option><option value="ja">日本語</option><option value="it">Italiano</option><option value="de">Deutsch</option></select>
     <button id="lock"><img src="assets/icons/lock.svg" alt=""><span data-i="Lock wallet"></span></button>
   </div>
 </aside>
@@ -35,7 +36,14 @@
 </header>
 <div id="notice" role="alert" hidden></div>
 <div id="component" hidden><span id="componentText"></span><button id="install" data-i="Get engine"></button></div>
-<div id="demo" data-i="demo" hidden></div>
+<div id="demo" hidden>
+  <strong data-i="demoLive"></strong>
+  <div id="triggers">
+    <button data-fire="job" data-i="newJob"></button><button data-fire="dataset" data-i="dataset"></button>
+    <button data-fire="boost" data-i="boost"></button><button data-fire="accepted" data-i="accepted"></button>
+    <button data-fire="rejected" data-i="rejected"></button><button data-fire="disconnected" data-i="cut"></button>
+  </div>
+</div>
 <section class="metrics">
   <div><small data-i="Hashrate"></small><strong id="rate">—</strong><canvas id="spark"></canvas></div>
   <div><small data-i="Accepted"></small><strong id="accepted">—</strong><small id="ratio">—</small></div>
@@ -43,13 +51,32 @@
   <div><small data-i="Jobs"></small><strong id="jobs">—</strong><small id="height">—</small></div>
   <div><small data-i="CPU threads"></small><strong id="count">—</strong><small id="usage">—</small></div>
 </section>
+<section class="visual">
+  <div class="device">
+    <svg class="chip-mark" width="42" height="42" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true">
+      <rect x="6" y="6" width="20" height="20" rx="4"/><path d="M11 11h10v10H11zM11 2v4m5-4v4m5-4v4M11 26v4m5-4v4m5-4v4M2 11h4m-4 5h4m-4 5h4m20-10h4m-4 5h4m-4 5h4"/>
+    </svg>
+    <div class="processor"><h2 id="cpuName">CPU</h2><span id="cpuMeta"></span></div>
+    <div id="lanes" aria-hidden="true"></div>
+    <button id="pauseFx" aria-pressed="false"></button>
+    <button id="theater" aria-pressed="false"></button>
+  </div>
+  <div id="projection">
+    <div id="announce"><strong data-i="Mining process"></strong><span id="pulse"></span><span id="pulseText" aria-live="polite"></span></div>
+    <span id="measured"></span>
+    <canvas id="machine" aria-label="RandomX v2"></canvas>
+  </div>
+  <div id="flow">
+    <button data-step="0"><small>01 / INPUT</small><b data-i="step0"></b><span id="v0"></span></button>
+    <button data-step="1"><small>02 / MEMORY</small><b data-i="step1"></b><span id="v1"></span></button>
+    <button data-step="2"><small>03 / EXECUTE</small><b data-i="step2"></b><span id="v2"></span></button>
+    <button data-step="3"><small>04 / HASH</small><b data-i="step3"></b><span id="v3"></span></button>
+    <button data-step="4"><small>05 / TARGET</small><b data-i="step4"></b><span id="v4"></span></button>
+  </div>
+  <div id="explain"><button id="follow" aria-pressed="true"></button><div><p id="stageInfo"></p><small id="stageData"></small></div></div>
+</section>
 <div class="layout">
 <div class="stack">
-<section class="visual">
-  <div class="row"><h2 data-i="Mining process"></h2><small class="label" data-i="illustration"></small></div>
-  <canvas id="machine" aria-label="RandomX"></canvas>
-  <div class="stages"><span><i>01</i> <span data-i="RandomX VM"></span></span><span><i>02</i> <span data-i="Scratchpad"></span></span><span><i>03</i> <span data-i="Target check"></span></span></div>
-</section>
 <section id="settings">
   <div class="row"><h2 data-i="Mining setup"></h2><button id="directory" class="gold" data-i="Pool directory"></button></div>
   <fieldset id="controls" disabled>
@@ -85,6 +112,8 @@
 <div id="reviewButtons" hidden><label class="check"><input type="checkbox" id="consent"><span id="agree"></span></label><button class="primary" id="confirm" disabled></button></div>
 </dialog>
 <script src="js/api.js"></script>
+<script src="js/lang-mining.js"></script>
 <script src="js/mining-visual.js"></script>
+<script src="js/mining-process.js"></script>
 <script src="js/mining.js"></script>
 </body></html>

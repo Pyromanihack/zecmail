@@ -1,328 +1,543 @@
-/* The three stages illustrate the VM, memory and target check. Movement is
- * tied to the miner session. Only a new accepted share triggers the checkmark.
- * The static layer is cached, including all the voxel faces and circuit paths. */
-window.MiningVisual = (() => {
-  'use strict';
-  const tau = Math.PI * 2;
-  function polygon(g, points, fill, stroke, width = 1) {
-    g.beginPath();
-    for (const [x,y] of points) g.lineTo(x,y);
-    if (fill) { g.closePath(); g.fillStyle = fill; g.fill(); }
-    if (stroke) {
-      g.lineWidth = width;
-      g.strokeStyle = stroke;
-      g.stroke();
-    }
-  }
-  function gradient(g,x,y,u,v,...colors) {
-    const result = g.createLinearGradient(x,y,u,v);
-    colors.forEach((c,i) => result.addColorStop(i / (colors.length - 1), c));
-    return result;
-  }
-  function dot(g,x,y,r,c) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(x,y,r,0,tau);
-    g.fill();
-  }
-  function glow(g,x,y,rx,ry,opacity = 1) {
-    g.save();
-    g.translate(x,y); g.scale(rx,ry);
-    g.globalAlpha *= opacity;
-    g.globalCompositeOperation = 'lighter';
-    const light = g.createRadialGradient(0,0,0,0,0,1);
-    light.addColorStop(0,'#ffd278');
-    light.addColorStop(.19,'#ff8c30a6');
-    light.addColorStop(.49,'#ff781947');
-    light.addColorStop(1,'#fb510000');
-    g.fillStyle = light;
-    g.fillRect(-1,-1,2,2);
-    g.restore();
-  }
-  function node(g,x,y,r) {
-    glow(g,x,y,r*6,r*6,.72);
-    dot(g,x,y,r,'#ffedc6');
-  }
-  function hex(x,y,r) {
-    return Array.from({length:6},(_,i) => [x+r*Math.cos(i*tau/6),y+r*Math.sin(i*tau/6)]);
-  }
+/* Orthographic procedural RandomX illustration. Static copper is pre-rendered.
+   Sensor values steer movement and event accents, never invented register,
+   nonce or digest values. The geometry intentionally runs in slow motion. */
+window.MiningVisual=(()=>{
+ 'use strict';
+ const TAU=2*Math.PI, sin=Math.sin,cos=Math.cos;
+ const amber='#ff992e',bright='#ffe7ad',ice='#74defe',green='#50ffc1',red='#ff654b';
+ const colors={amber,bright,ice,green,red};
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ function randomSequence(seed=12){
+   return ()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+ }
+ function sheet(w,h){
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   return canvas;
+ }
+ function stroke(g,c,w=1){g.lineWidth=w;g.strokeStyle=c;g.stroke();}
+ function poly(g,pts,c,w=1,fill){
+   g.beginPath();for(const p of pts)g.lineTo(...p);
+   if(fill){g.closePath();g.fillStyle=fill;g.fill();}
+   if(c)stroke(g,c,w);
+ }
+ function grad(g,x,y,u,v,...c){
+   const a=g.createLinearGradient(x,y,u,v);c.forEach((b,i)=>a.addColorStop(i/(c.length-1),b));return a;
+ }
+ function arc(g,x,y,rx,ry,color,width=1,start=0,end=TAU,angle=0){
+   g.beginPath();g.ellipse(x,y,rx,ry,angle,start,end);stroke(g,color,width);
+ }
+ function path(g,x,y,r,n=6,a=0){
+   g.beginPath();
+   for(let i=0;i<n;i++){const b=a+i*TAU/n;g.lineTo(x+cos(b)*r,y+sin(b)*r);}
+   g.closePath();
+ }
+ function sparks(){
+   const map={};
+   for(const [key,c] of Object.entries(colors)){
+     const img=sheet(144,144),g=img.getContext('2d'),rad=g.createRadialGradient(72,72,0,72,72,72);
+     for(const [f,a] of [[0,'ff'],[.095,'b9'],[.25,'60'],[.58,'1b'],[1,'00']])rad.addColorStop(f,c+a);
+     g.fillStyle=rad;g.fillRect(0,0,144,144);map[key]=img;
+   }
+   return map;
+ }
+ const lights=sparks();
+ function glow(g,x,y,w,h,alpha=1,c='amber'){
+   const old=g.globalAlpha,mode=g.globalCompositeOperation;
+   g.globalAlpha*=clamp(alpha,0,1);g.globalCompositeOperation='lighter';
+   g.drawImage(lights[c],x-w,y-h,w*2,h*2);
+   g.globalAlpha=old;g.globalCompositeOperation=mode;
+ }
+ function flare(g,x,y,r,c='amber'){
+   glow(g,x,y,r,r,.95,c);glow(g,x,y,r*2.2,1+r*.13,.95,c);
+   g.fillStyle='#fffbe1';g.fillRect(x-r*.12,y-r*.09,r*.24,r*.18);
+ }
+ function alpha(g,n,fn){g.save();g.globalAlpha*=clamp(n,0,1);fn();g.restore();}
+ function at(g,x,y,fn){g.save();g.translate(x,y);fn();g.restore();}
+ function text(g,msg,x,y,size,color){
+   g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';g.font='bold '+size+'px "JetBrains Mono", monospace';g.fillText(msg,x,y);
+ }
+ // Engraved circuitry on a CPU package, used as a projected material.
+ function die(){
+   const img=sheet(512,512),g=img.getContext('2d'),rnd=randomSequence(123);
+   const gold=grad(g,0,0,512,476,'#fff0a5','#be6722','#fde089','#713708','#ffcf65','#fff8bd');
+   g.fillStyle=gold;g.fillRect(0,0,512,512);
+   g.fillStyle='#1b110e';g.fillRect(6,6,500,500);
+   g.translate(256,256);
+   for(let i=0;i<4;i++){
+     g.rotate(Math.PI/2);
+     for(let j=-233;j<=233;j+=9){
+       g.fillStyle=j%3?'#f5a44a':'#fff69a';g.fillRect(j,-246,4,11);
+       const dx=j*.53, y=-138-rnd()*45;
+       poly(g,[[j,-233],[j,y-50],[dx,y+12],[dx,-122]],j%4?'#935321':'#ffd276',2);
+     }
+     for(let j=0;j<5;j++){
+       g.save();g.translate(-180+j*90,-185);
+       g.fillStyle='#20191a';g.fillRect(-37,-34,74,68);g.strokeStyle=gold;g.lineWidth=2;g.strokeRect(-37,-34,74,68);
+       for(let k=-29;k<31;k+=7){g.fillStyle=rnd()<.25?'#ffdd8e':'#a35a19';g.fillRect(k,-27,4,54);}
+       g.restore();
+     }
+   }
+   for(const [r,col] of [[135,gold],[129,'#1b110e'],[118,gold],[114,'#361805'],[104,'#181011']]){
+     g.fillStyle=col;g.fillRect(-r,-r,r*2,r*2);
+   }
+   g.lineWidth=7;g.strokeStyle=gold;g.strokeRect(-89,-89,178,178);
+   // Engraved Z on the lid. It is not miner output.
+   poly(g,[[-57,-44],[54,-44],[-53,44],[55,44]],'#ffe293',18);
+   poly(g,[[-57,-44],[0,3],[54,-44]],'#ffe293',10);
+   return img;
+ }
+ function circuit(g,j,side){
+   const edge=j*256+128;
+   const slope=side*3.15;
+   const k=j===1?1.3:1;
+   g.beginPath();g.moveTo(edge,side*10*k);
+   g.bezierCurveTo(edge+123,side*11,edge+62,slope,edge+136,slope);
+   g.bezierCurveTo(edge+204,slope,edge+176,side*10,edge+256,side*9);
+ }
+ function ground(g,w,h){
+   const rnd=randomSequence(682);
+   g.fillStyle=grad(g,0,-h/2,0,h/2,'#090b0f','#160f0a','#0e0d0f','#0b0e11');g.fillRect(0,-h/2,w,h);
+   // A perspective coordinate grid with a faint reflected horizon.
+   for(let y=19;y<h/2+24;y+=4+y*.13)poly(g,[[0,y],[w,y]],'#b17d410f',1);
+   for(let x=-2300;x<3500;x+=87)poly(g,[[640+(x-640)*.22,8],[x,h/2+5]],'#d4924421',.7);
+   for(let i=0;i<410;i++){
+     const x=rnd()*w,y=(rnd()-.5)*h,s=rnd()*1.5+.2;
+     g.fillStyle=rnd()>.45?'#eb913954':'#ecbb8255';g.fillRect(x,y,s,s);
+   }
+   for(let i=0;i<5;i++){
+     const x=128+i*256,r=i===2?132:86;
+     glow(g,x,4,r*1.7,r*1.32,.36);
+     for(let j=0;j<3;j++)arc(g,x,r*.79,r*(.95+j*.13),r*(.15+j*.037),'#df8f3a38',.75);
+     glow(g,x,r*.79,r*.93,9,.34);
+     for(const direction of [-1,1]){
+       const x1=x+direction*94;
+       poly(g,[[x1,-70],[x1,-88],[x1-direction*18,-88]],'#d5833d4c',.9);
+       poly(g,[[x1,62],[x1,80],[x1-direction*18,80]],'#d5833d4c',.9);
+     }
+   }
+   for(let i=0;i<4;i++)for(let j=-6;j<=6;j++){
+     circuit(g,i,j);stroke(g,'#d864100c',7);stroke(g,Math.abs(j)%2?'#9d581f':'#f19e46a9',j%3===0?1.55:.75);
+   }
+   for(const x of [0,1150])for(let i=-4;i<=4;i++){
+     const y=i*11;
+     poly(g,[[x,y*.5],[x+34,y*.5],[x+50,y],[x+130,y]],'#ffa14350',1);
+     if(i%2===0)flare(g,x+34,y*.5,3.4);
+   }
+   for(const x of [256,512,768,1024]){
+     glow(g,x,0,73,36,.43);
+     for(let j=-7;j<=7;j++)g.fillRect(x,j*5,1,1);
+   }
+ }
+ // 01 | Separate input, nonce and seed planes. A new job sends an azure scan.
+ function input(g,t,job){
+   const gold=grad(g,-60,-60,75,58,'#fbe3a0','#eb932e','#7c380a','#ffbd57','#fff6d4');
+   for(let k=3;k>=0;k--){
+     const x=-k*(13+job*4)+18, y=-k*6+11+sin(t*1.9-k*.7)*3;
+     g.save();g.transform(.88,-.36,0,1,x,y);
+     const edge=job>0.14?ice:gold;
+     poly(g,[[-48,-52],[-42,-58],[31,-58],[48,-41],[48,52],[42,58],[-43,58],[-48,53]],edge,k===0?2:1.3,
+       grad(g,-46,-60,40,58,'#4c2913','#141318','#1b1010','#452512'));
+     for(let l=-41;l<=42;l+=7)poly(g,[[-46,l],[-40,l]],bright,1);
+     if(!k){
+       for(let m=0;m<7;m++){
+         const yy=-39+m*7;
+         for(let j=0;j<9;j++){
+           g.fillStyle=(Math.floor(t*4)+j+3*m)%5===0?'#ffdd94':(j%3===0?'#a75e29':'#ffc15f96');
+           g.fillRect(-32+j*7.7,yy,5,3.7);
+         }
+       }
+       const scan= -39+((t*.8)%1)*42;
+       glow(g,0,scan,61,6,.72,job?'ice':'amber');
+       g.fillStyle=job?ice:bright;g.fillRect(-32,scan,65,1.5);
+       g.fillStyle='#120c09';g.fillRect(-35,16,71,24);
+       g.strokeStyle='#f6a444';g.lineWidth=1;g.strokeRect(-35,16,71,24);
+       text(g,'NONCE',0,29,15,job?ice:bright);
+       flare(g,42,55,10);
+     }
+     g.restore();
+   }
+   if(job>0)glow(g,0,0,140,124,.55*job,'ice');
+ }
+ // 02 | Floating orthographic stack. Reuse a seed's dataset between jobs.
+ function memory(g,t,loading,hit){
+   const a=.75+.15*sin(t*.72),c=cos(a),s=sin(a);
+   for(let k=0;k<5;k++){
+     const d=loading?6*(1+sin(t*3)):hit*7;
+     const y=(2-k)*(20+d)+sin(t*2+k*.5)*2;
+     const pulse=.5+.5*cos(k*1.27+t*4);
+     g.save();g.transform(c,.48*s,-s,.48*c,0,y);
+     const ink=(loading||hit>.35)?ice:'#ffbe54';
+     for(const j of [6,0]){
+       g.save();g.translate(j*s,j*c);
+       g.fillStyle=j?'#733006':grad(g,-50,-50,50,50,'#75400c','#1b1814','#5e2a08');
+       g.fillRect(-51,-51,102,102);
+       g.strokeStyle=j?'#cd6b25':ink;g.lineWidth=2;g.strokeRect(-51,-51,102,102);
+       g.restore();
+     }
+     if(k===4)for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+       g.fillStyle=[ink,'#984204','#f78819','#ffd569','#5d2d09'][(Math.abs(i*i+j*3+Math.floor(t*4)))%5];
+       g.fillRect(i*10-4,j*10-4,8,8);
+     }
+     g.lineWidth=3;g.setLineDash([3,4]);g.lineDashOffset=t*15;
+     g.strokeStyle=bright;g.strokeRect(-46,-46,92,92);
+     g.restore();
+     glow(g,0,y+33,90,12,pulse*.6,loading?'ice':'amber');
+     flare(g,51*(c-s),y+.48*51*(s+c),7+4*pulse);
+   }
+ }
+ // 03 | CPU package. Project each plane with the same rotation and depth.
+ function core(g,t,material,heat,enabled,which){
+   const a=.77+.29*sin(t*.53),c=cos(a),s=sin(a),tilt=.43+.05*cos(t*.48);
+   const p=(u,v,h)=>[u*c-v*s,(u*s+v*c)*tilt+h];
+   const rad=74;
+   const inset=enabled?sin(t*1.7)*4+3*sin(t*1.32*TAU):0;
+   const corners=h=>[p(-rad,-rad,h),p(rad,-rad,h),p(rad,rad,h),p(-rad,rad,h)];
+   const copper=grad(g,-115,0,115,0,'#ff9a33','#64320b','#ffcd6e','#fff2ae','#a55c18','#e68b23','#ffdc99');
+   for(let i=0;i<3;i++){
+     const k=t*(i===1?-.64:.42)+i*2.5;
+     arc(g,0,9,137-i*6,65-i*5,'#99532688',1,k,k+4.8);
+     arc(g,0,9,137-i*6,65-i*5,'#ffd482',2,k,k+.53);
+     flare(g,(137-i*6)*cos(k),9+(65-i*5)*sin(k),7);
+   }
+   function plate(h,depth,top){
+     const bottom=corners(h+depth),surface=corners(h);
+     for(const q of [1,2]){
+       poly(g,[surface[q],surface[q+1],bottom[q+1],bottom[q]],'#eb953d',1.15,grad(g,0,h,0,h+depth+26,'#683411','#321806','#0c0c0e'));
+       for(let i=0;i<27;i++){
+         const u=(i+.4)/27,b=surface[q],d=surface[q+1];
+         const x=b[0]+(d[0]-b[0])*u,y=b[1]+(d[1]-b[1])*u+1;
+         poly(g,[[x,y],[x,y+depth-2]],i%5===2?'#ffedb2':copper,1.8);
+       }
+     }
+     poly(g,surface,copper,2,top);
+   }
+   plate(40,11,'#361d0c');plate(25,6,'#462310');
+   const roof=-34+inset;
+   const e=heat+.18;
+   if(enabled){
+     for(let i=-4;i<=4;i++){
+       const x=i*13,y=22-Math.abs(i)*3;
+       const h=y-roof-8;
+       g.fillStyle=grad(g,0,y-h,0,y,'#f5931300','#ff9a3459','#fff7a4c9');
+       g.fillRect(x-1.2,y-h,2.4,h);
+     }
+     glow(g,0,9,139,85,.65*e);
+   }
+   plate(3,6,'#5e2d09');
+   // The eight arcs mark the eight VM programs, not measured cycle progress.
+   for(let i=0;i<8;i++){
+     const a=TAU*i/8-.25;
+     arc(g,0,5,116,53,enabled&&i===which?'#fff1ac':'#ffad4477',i===which?3:1.1,a,a+.58);
+   }
+   glow(g,0,36,111,27,.19+e*.42);
+   plate(roof,12,'#17100b');
+   g.save();g.transform(c,tilt*s,-s,tilt*c,0,roof);
+   g.drawImage(material,-rad,-rad,rad*2,rad*2);
+   g.strokeStyle=bright;g.lineWidth=2;g.strokeRect(-rad,-rad,2*rad,2*rad);
+   if(enabled){
+     glow(g,0,0,76,83,.35+heat*.3);
+     const pos=(t*56)%230-115;
+     const mask=grad(g,pos-33,0,pos+33,0,'#ffffff00','#fff8aa77','#ffffff00');
+     g.fillStyle=mask;g.fillRect(-rad,-rad,2*rad,2*rad);
+   }
+   g.restore();
+   for(const [x,y] of corners(roof))flare(g,x,y,enabled?12:6);
+   if(enabled){
+     glow(g,0,roof+32,149,24,.40+.16*sin(t*2.4));
+     // Sequential light across the exposed layer between the die and its substrate.
+     const u=(t*1.32)%1;
+     const [x,y]=p(rad*(u<.5?u*4-1:1),rad*(u<.5?1:3-4*u),roof+19);
+     flare(g,x,y,12,'ice');
+   }
+ }
 
-  function processor(g,random) {
-    g.save();
-    // A perspective stack of copper traces with a recessed program surface.
-    g.transform(.94,-.24,0,1,-40,-47);
-    const plate = [[0,6],[6,0],[87,0],[93,6],[93,116],[87,122],[6,122],[0,116]];
-    const rim = gradient(g,0,0,90,122,'#8b4513','#ffe5a0','#c5762a','#ffefb9','#7d390b');
-    for (let i=3;i>=0;i--) {
-      g.save(); g.translate(-i*6,-i*4.6);
-      polygon(g,plate,gradient(g,0,0,90,110,'#643009','#271912','#110f0e','#462208'),rim,1.4);
-      if (i) {
-        g.fillStyle = '#e9a04e';
-        for (let k=10;k<114;k+=5) g.fillRect(1.6,k,4,1);
-        for (let k=10;k<85;k+=4) g.fillRect(k,2,1,3);
-      }
-      g.restore();
-    }
-    g.fillStyle = gradient(g,0,0,86,106,'#392313','#17120e','#281308');
-    g.fillRect(5,5,83,112);
-    g.strokeStyle='#b17136'; g.lineWidth=.65; g.strokeRect(5,5,83,112);
-    for (const x of [8,85]) for (const y of [8,114]) dot(g,x,y,1.3,'#ffd882');
-    // The dash lengths are decorative. No source, keys or logs in this layer.
-    const ink = ['#ffab48','#ffe8a4','#ea7a23','#ffa347aa'];
-    for (let row=0;row<16;row++) {
-      const y = 15+row*6;
-      g.fillStyle='#96501a'; g.fillRect(11,y,3,1.75);
-      const end=46+random()*36;
-      let x = 19+(row%5===0 ? 0 : row%3 ? 5 : 12);
-      while (x<end) {
-        const w=Math.min(83-x,3+random()*14);
-        g.fillStyle=ink[Math.floor(random()*ink.length)];
-        g.fillRect(x,y,w,1.8);
-        if (random()<.12) glow(g,x+w/2,y,w,5,.36);
-        x+=w+3;
-      }
-    }
-    polygon(g,[[0,55],[0,6],[6,0],[72,0]],null,'#ffefa8',1.6);
-    for (const [x,y] of [[5,1],[93,68],[18,122]]) node(g,x,y,1.65);
-    g.restore();
-  }
-
-  function memory(g,x,random,cells) {
-    // Orthographic projection of three exposed planes of a 10³ voxel grid.
-    // Each exposed voxel has a beveled rim and a smaller inset luminous face.
-    const project = (u,v,h) => [x+7.3*(u-v),3.9*(u+v)+8.3*h-80.5];
-    const faces = [
-      [(u,v)=>project(u,v,0), ['#9b3b0e','#c45b14','#e67d1c','#fca435','#ffcc5f','#ffe69b','#fffbcd']],
-      [(u,v)=>project(u,10,v),['#582208','#772f0c','#ad4810','#e36c12','#f3982a','#ffb747','#ffe195']],
-      [(u,v)=>project(10,u,v),['#34180b','#502008','#752b0b','#973d0c','#c65a0b','#ee8518','#ffd36a']]
-    ];
-    for (const [p,palette] of faces) {
-      const quad = (u,v,r) => [p(u,v),p(u+r,v),p(u+r,v+r),p(u,v+r)];
-      polygon(g,quad(0,0,10),'#4f270e','#f38227',1.8);
-      for(let i=0;i<10;i++) for(let j=0;j<10;j++) {
-        const square=quad(i+.07,j+.07,.86);
-        const k = Math.min(6,Math.floor(random()**1.28*6)+(random()<.23 ? 1 : 0));
-        polygon(g,square,palette[k]);
-        polygon(g,[square[3],square[0],square[1]],null,'#ffdd80a6',.7);
-        polygon(g,[square[1],square[2],square[3]],null,'#291300a0',.6);
-        if (k===6) glow(g,...p(i+.5,j+.5),11,9,.48);
-        cells.push(square);
-      }
-      const border=quad(0,0,10);
-      polygon(g,[...border,border[0]],null,'#ffdf83',1.4);
-      for (const point of border) glow(g,...point,17,17,.36);
-    }
-    glow(g,x,-41,90,38,.24); glow(g,x-32,22,54,65,.16);
-    for (const pt of [project(0,0,0),project(10,10,0),project(10,10,10)]) node(g,...pt,1.7);
-  }
-
-  function target(g,random) {
-    g.save();
-    g.transform(.81,-.33,0,1,4,2);
-    const bronze=gradient(g,-60,-60,60,60,'#f5aa44','#885317','#fff8ac','#7d360d','#ffbb64');
-    for (let i=4;i>=0;i--) {
-      const ring=hex(-i*5,-i*3.25,75);
-      polygon(g,ring,'#352011',bronze,i===0 ? 2 : 1.1);
-    }
-    polygon(g,hex(0,0,70),'#22170e','#a65922');
-    for (let j=-4;j<=4;j++) for(let i=-4;i<=4;i++) {
-      const x = i*13.5, y = (j+(i%2)*.5)*Math.sqrt(3)*9;
-      if (Math.abs(y)>52 || Math.abs(x)+Math.abs(y)*.577>60) continue;
-      polygon(g,hex(x,y,8.4),random()<.25?'#613210':'#352214',random()<.4?'#a46624':'#ffcb61',.95);
-    }
-    for (const [x,y] of hex(0,0,72)) node(g,x,y,1.25);
-    glow(g,0,0,62,62,.42);
-    for (const r of [34,26,15]) {
-      g.strokeStyle = '#ffdf9d'; g.lineWidth=1.2;
-      g.setLineDash(r===34?[1.6,3.8]:[]);
-      g.beginPath(); g.arc(0,0,r,0,tau); g.stroke();
-    }
-    for (let i=0;i<4;i++) {
-      polygon(g,[[18,0],[39,0]],null,'#ffe8a7',1.5);
-      g.rotate(tau/4);
-    }
-    g.restore();
-    glow(g,4,2,40,40,.96); glow(g,4,2,18,18); node(g,4,2,3);
-  }
-
-  function circuit(g,from,to,sourceSpan,sinkSpan,random,routes) {
-    const gap=to-from;
-    for(let i=-4;i<=4;i++) {
-      const a=i*sourceSpan, b=i*sinkSpan;
-      const axis=i*4.4;
-      // Use the same cubic paths for the fixed traces and the moving light.
-      const points=Array.from({length:61},(_,j) => {
-        const t=j/60;
-        const ramp=Math.min(1,Math.min(t,1-t)*2.42);
-        return [from+gap*t,(t<.5 ? a:b)+(axis-(t<.5?a:b))*ramp*ramp*(3-2*ramp)];
-      });
-      const bright = Math.abs(i)===2 || Math.abs(i)===4;
-      polygon(g,points,null,'#ff941314',6);
-      polygon(g,points,null,bright?'#ffaa36':'#b06f25',bright?1.8:1);
-      polygon(g,points,null,bright?'#ffebae':'#ffbe6666',.75);
-      if (bright) {
-        for (const n of [5,55]) {
-          const [x,y]=points[n];
-          node(g,x,y,1.75);
-          glow(g,x,y,23,7,.53);
-        }
-      } else if (random()<.65) {
-        const [x,y]=points[9+Math.floor(random()*42)];
-        dot(g,x,y,1.2,'#ffd98d');
-      }
-      routes.push(points);
-    }
-    const x=from+gap*.5;
-    glow(g,x,0,50,22,.32);
-    for (const dx of [-7,1]) polygon(g,[[x+dx,-5],[x+dx+6,0],[x+dx,5]],null,'#ffedb1',1.9);
-  }
-
-  function backdrop(g,w,cells,routes) {
-    let seed=0xa256;
-    const random=()=> (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-    const left=w/6, mid=w/2, right=w-left;
-    g.lineJoin='round'; g.lineCap='round';
-    g.fillStyle='#ffae540e';
-    for(let y=-90;y<=90;y+=15) for(let x=mid%15;x<w;x+=15) g.fillRect(x,y,1.4,1.4);
-    for (const x of [left,mid,right]) {
-      glow(g,x,0,158,110,.35);
-      glow(g,x,82,93,10,.23);
-      for (let k=0;k<80;k++) {
-        const u=x+(random()-.5)*250, v=(random()-.5)*175;
-        dot(g,u,v,.2+random()*.75,random()<.35?'#ffb34eaa':'#d6853355');
-      }
-    }
-    // Incoming program traces and the two data buses.
-    const incoming=gradient(g,0,0,left-40,0,'#ef912100','#a2621a','#ffb95c');
-    for (let i=-6;i<=6;i++) {
-      const x=(.2+.34*random())*(left-52), y=i*8.7;
-      polygon(g,[[0,y],[x,y],[x+Math.abs(i)*3,y*.72],[left-28,y*.72]],null,incoming,.95);
-      if (i%3===0) node(g,x,y,1.25);
-      else dot(g,x,y,1.75,'#a86727');
-    }
-    circuit(g,left+47,mid-70,10.5,7.3,random,routes);
-    circuit(g,mid+70,right-50,7.3,10,random,routes);
-    g.save(); g.translate(left,0); processor(g,random); g.restore();
-    memory(g,mid,random,cells);
-    g.save(); g.translate(right,0); target(g,random); g.restore();
-    const beam=gradient(g,right,0,w,0,'#fffacd','#ffb54d','#ffa33700');
-    for (const y of [-13,-7,-4,0,3,8,16]) polygon(g,[[right+5,2],[w,y]],null,beam,y===0?2.7:.85);
-    glow(g,right+26,2,85,9,.6);
-    for(let j=0;j<3;j++) {
-      g.beginPath();
-      g.ellipse(right+40+j*20,1,11+j*1.3,25+j*9,.34,-1.23,1.73);
-      g.lineWidth=.9; g.strokeStyle=j?'#ffb33c77':'#ffdb79b5'; g.stroke();
-    }
-    for(let i=0;i<108;i++) {
-      const u=random()*(w-right-15), v=(random()-.5)*(.75*u+18);
-      dot(g,right+u+5,v,.25+random()*.98,random()<.18?'#ffe296':'#ff99388f');
-    }
-  }
-
-  function attach(canvas) {
-    const ctx=canvas.getContext('2d');
-    if (!ctx) return {update(){},destroy(){}};
-    const base=document.createElement('canvas');
-    const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const routes=[], cells=[];
-    let w,scale,timer,visible=false,disposed=false,live=false;
-    let rate=0,threads=1,accepted=0,flash=-Infinity,phase=0,lastFrame=0;
-    function paint() {
-      clearTimeout(timer);
-      if (disposed || !scale || !visible || document.hidden) return;
-      ctx.resetTransform();
-      ctx.clearRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(base,0,0);
-      if (!live || reduce.matches) return;
-      ctx.setTransform(scale,0,0,scale,0,canvas.height/2);
-      ctx.lineCap='round'; ctx.lineJoin='round';
-      const now=performance.now();
-      phase+=Math.min(110,now-lastFrame)*(.00046+Math.log10(1+rate)*.000122);
-      lastFrame=now;
-      const lanes=Math.min(9,Math.ceil(threads/2)+2);
-      for (let i=0;i<routes.length;i++) {
-        const channel=(4*i+1)%9;
-        if (channel>=lanes) continue;
-        const trail=routes[i], step=((phase+i*.374)%1)*60;
-        const index=Math.floor(step);
-        const [x0,y0]=trail[index], [x1,y1]=trail[index+1];
-        const x=x0+(x1-x0)*(step-index), y=y0+(y1-y0)*(step-index);
-        const tail=trail.slice(Math.max(0,index-7),index+1);
-        tail.push([x,y]);
-        const streak=gradient(ctx,tail[0][0]-.1,y,x,y,'#ff980000','#fffcb3');
-        polygon(ctx,tail,null,streak,2.5);
-        node(ctx,x,y,1.95);
-      }
-      for (let i=0;i<17;i++) {
-        const t=phase*2+i*.689;
-        ctx.globalAlpha=.68*Math.sin(Math.PI*(t%1));
-        polygon(ctx,cells[(Math.floor(t)*59+i*97)%cells.length],'#fffbb0');
-      }
-      ctx.globalAlpha=1;
-      const pulse=phase%1, end=w*5/6+4;
-      glow(ctx,end+pulse*(w/6-10),2,21,8,.88*(1-pulse));
-      if (now-flash<1400) {
-        ctx.globalAlpha=Math.min(1,(1400-now+flash)/300);
-        glow(ctx,end,2,78,76,.48);
-        dot(ctx,end,2,23,'#261b0c');
-        polygon(ctx,[[end-11,1],[end-3,10],[end+12,-7]],null,'#fff5ac',4);
-        ctx.globalAlpha=1;
-      }
-      timer=setTimeout(paint,55);
-    }
-    function resize() {
-      if (disposed) return;
-      const density=Math.min(2,window.devicePixelRatio||1);
-      const width=Math.round(canvas.clientWidth*density);
-      const height=Math.round(canvas.clientHeight*density);
-      if (!width || !height) { scale=0; clearTimeout(timer); return; }
-      if (scale && canvas.width===width && canvas.height===height) return;
-      canvas.width=base.width=width;
-      canvas.height=base.height=height;
-      scale=Math.min(width/760,height/202);
-      w=width/scale;
-      const g=base.getContext('2d');
-      g.setTransform(scale,0,0,scale,0,height/2);
-      cells.length=routes.length=0;
-      backdrop(g,w,cells,routes);
-      paint();
-    }
-    function update(data) {
-      if (disposed) return;
-      const wasLive=live;
-      live=data.state==='running';
-      rate=Math.max(0,Number(data.hashrate)||0);
-      threads=Math.max(1,Number(data.threads)||1);
-      const count=Math.max(0,Number(data.accepted)||0);
-      if (live && wasLive && count>accepted) flash=performance.now();
-      else if (!live) flash=-Infinity;
-      accepted=count;
-      if (live!==wasLive) paint();
-    }
-    const box=new ResizeObserver(resize);
-    const seen=new IntersectionObserver(entries=>{
-      visible=entries[entries.length-1].isIntersecting;
-      paint();
-    });
-    function destroy() {
-      if (disposed) return;
-      disposed=true;
-      box.disconnect();
-      seen.disconnect();
-      clearTimeout(timer);
-      document.removeEventListener('visibilitychange',paint);
-      reduce.removeEventListener('change',paint);
-      window.removeEventListener('pagehide',destroy);
-      base.width=base.height=0;
-      cells.length=routes.length=0;
-    }
-    box.observe(canvas);
-    seen.observe(canvas);
-    document.addEventListener('visibilitychange',paint);
-    reduce.addEventListener('change',paint);
-    window.addEventListener('pagehide',destroy,{once:true});
-    resize();
-    return {update,destroy};
-  }
-  return Object.freeze({attach});
+ // 04 | Two inputs converge on a faceted commitment inside an orbital cage.
+ function fuse(g,t,active){
+   const a=t*1.9;
+   for(let i=0;i<3;i++){
+     const b=i*1.05+.5*sin(t*.63);
+     arc(g,0,0,89,32,'#ef893f78',1,0,TAU,b);
+     for(let j=0;j<2;j++){
+       const p=(a*(i%2?1:-1))+j*Math.PI+i;
+       arc(g,0,0,89,32,i===1?'#73c5d5':'#ffb54b',1.8,p-.8,p,b);
+       const x=cos(p)*89,y=sin(p)*32;
+       flare(g,x*cos(b)-y*sin(b),y*cos(b)+x*sin(b),active?10:5,i===1?'ice':'amber');
+     }
+   }
+   const rim=grad(g,-52,-52,30,52,'#ffeeb1','#c26812','#ffba54','#853601','#fff9b7');
+   for(let i=0;i<6;i++){
+     const b=i*TAU/6+t*.53;
+     arc(g,0,0,58,58,rim,3.7,b,b+.83);
+     arc(g,0,0,64,64,'#f99732',.75,b+.33,b+1.18);
+   }
+   const points=[];
+   for(let j=0;j<4;j++){
+     const b=a*.49+j*Math.PI/2;
+     points.push([cos(b)*41,sin(b)*19]);
+   }
+   for(const sign of [1,-1]){
+     const p=[0,sign*46];
+     for(let i=0;i<4;i++){
+       const s=points[i],r=points[(i+1)%4];
+       if(s[1]+r[1]<0)continue;
+       poly(g,[p,s,r],bright,1.25,grad(g,0,sign*45,s[0],s[1],sign<0?'#fff6b7':'#793505','#d56f0f','#451700'));
+     }
+   }
+   glow(g,0,0,66,69,active ? .83 : .25);
+   if(active)flare(g,0,0,17+sin(t*3)*4);
+ }
+ // 05 | Target scanner. Only the miner's response triggers a check or X.
+ function target(g,t,result,age,amount){
+   const win=result==='accepted',tint=win?'green':'red';
+   const mix=result?clamp((2.5-age)*2,0,1):0,ink=mix?colors[tint]:amber;
+   path(g,0,0,80,6,Math.PI/6);g.fillStyle='#120f0c';g.fill();stroke(g,ink,1.4);
+   for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
+     const x=(i+(j&1)*.5)*15.6,y=j*13.5;
+     if(x*x+y*y>3680)continue;
+     path(g,x,y,8.3,6,Math.PI/6);
+     g.fillStyle=ink+(Math.abs(y-48*sin(t*1.68))<12?'52':'13');g.fill();stroke(g,ink+'56',.68);
+   }
+   for(let i=0;i<60;i++){
+     const a=i*TAU/60,r=i%5===0?81:87;
+     poly(g,[[cos(a)*r,sin(a)*r],[cos(a)*91,sin(a)*91]],i%5===0?bright:ink+'a9',i%5===0?2:1);
+   }
+   for(let i=0;i<4;i++){
+     const a=i*TAU/4-t*.58;
+     arc(g,0,0,97,97,ink,2.4,a,a+.89);
+     arc(g,0,0,100,100,ink+'70',1,a-.3,a+1.1);
+     const b=-i*TAU/4+t*.94;
+     arc(g,0,0,54,54,ink,3,b,b+.59);
+     flare(g,54*cos(b),54*sin(b),7,mix?tint:'amber');
+   }
+   if(!mix){
+     const b=t*1.68;
+     for(let j=1;j<17;j++){
+       const a=b-j*.042;
+       poly(g,[[0,0],[cos(a)*61,sin(a)*61],[cos(a+.042)*61,sin(a+.042)*61]],null,0,'rgba(255,170,52,'+(.39-j*.022)+')');
+     }
+     poly(g,[[0,0],[61*cos(b),61*sin(b)]],bright,1.6);
+     for(let i=0;i<4;i++){
+       const x=cos(i*TAU/4),y=sin(i*TAU/4);
+       poly(g,[[x*12,y*12],[x*24,y*24]],bright,1.4);
+     }
+     flare(g,0,0,12);return;
+   }
+   alpha(g,mix,()=>{
+     glow(g,0,0,125,125,.85,tint);
+     for(let i=0;i<3;i++){
+       const p=clamp((age-i*.21)/1.3,0,1);
+       if(!p||p===1)continue;
+       const r=39+92*(1-(1-p)**2);
+       alpha(g,1-p,()=>arc(g,0,0,r,r,ink,2.8));
+     }
+     for(let j=0;j<45;j++){
+       const b=j*2.399,p=(age*(.68+j%9*.03)+j/45)%1,r=59+p*91;
+       alpha(g,1-p,()=>poly(g,[[cos(b)*r,sin(b)*r],[cos(b)*(r+8),sin(b)*(r+8)]],j%3?ink:bright,1.6));
+     }
+     g.beginPath();g.arc(0,0,41,0,TAU);g.fillStyle=win?'#0c382d':'#400e0b';g.fill();stroke(g,ink,3);
+     g.lineJoin='round';g.lineCap='round';
+     if(win)poly(g,[[-20,0],[-6,14],[21,-14]],green,7);
+     else for(const d of [-1,1])poly(g,[[d*15,-15],[-d*15,15]],red,7);
+     if(amount>1)text(g,'×'+amount,0,117,14,ink);
+   });
+ }
+ // Flow is illustrative, scaled to the measured rate. No one-dot-per-hash claim.
+ function transfer(g,t,n,job,burst,reply,age){
+   g.save();g.globalCompositeOperation='lighter';
+   for(let j=0;j<4;j++){
+     for(let k=0;k<n;k++){
+       const side=[0,-3,3,5,-5,2,-2,6,-6,1,-1,4,-4][k];
+       circuit(g,j,side);
+       g.lineDashOffset=-(t*(84+(k%3)*27)+k*137+j*35);
+       g.setLineDash([3,2,14,70+k*3]);stroke(g,k%3?'#f89c358a':'#ffe6aeee',k%3?1.3:1.85);
+     }
+     g.setLineDash([]);
+     for(let k=0;k<Math.ceil(n/2);k++){
+       const p=(t*(.45+.11*(k%4))+k*.187+j*.35)%1;
+       const x=128+j*256+256*p, y=((k*5)%9-4)*(3.15+5.9*Math.abs(2*p-1)**1.6);
+       g.fillStyle=grad(g,x-66,y,x,y,'#ffa53300','#faad3a69','#ffe499e8');g.fillRect(x-66,y,66,.95);
+       flare(g,x,y,4+3*(k%2)+burst*3);
+     }
+   }
+   g.restore();
+   function wave(x,c){
+     glow(g,x,0,117,113,.64,c);
+     glow(g,x,0,264,8,.95,c);
+     for(let i=-5;i<=5;i++)flare(g,x-cos(i*.37)*28,i*6,8,c);
+   }
+   if(job<2)wave(-90+job*765,'ice');
+   if(reply&&age<1.65)alpha(g,1-age/1.65,()=>wave(1160-630*age,reply==='accepted'?'green':'red'));
+ }
+ // A two-way path links the VM and the scratchpad. The upper read bus
+ // and lower write bus are diagrams, not sampled memory addresses.
+ function loop(g,t,selected){
+   for(const sign of [-1,1]){
+     const back=sign>0,ink=back?amber:ice;
+     function point(u){
+       const p=back?1-u:u;
+       return [388+245*p,sign*(46+56*4*p*(1-p))];
+     }
+     const trail=Array.from({length:29},(_,i)=>point(i/28));
+     poly(g,trail,ink+(selected?'af':'4a'),1);
+     const pace=(t*.92+(back ? .51 : 0))%1;
+     for(let j=0;j<8;j++){
+       const a=Math.max(0,pace-j*.021),b=Math.max(0,a-.021);
+       alpha(g,(1-j/8)*.9,()=>poly(g,[point(a),point(b)],ink,2));
+     }
+     const p=point(pace);
+     flare(g,p[0],p[1],selected?12:7,back?'amber':'ice');
+     const [x,y]=point(.5),d=back?-1:1;
+     for(const q of [-1,1]){
+       const a=x+q*11;
+       poly(g,[[a-d*4,y-4],[a+d*1,y],[a-d*4,y+4]],ink,1.5);
+     }
+     if(selected)text(g,back?'WRITE':'READ',x,y+sign*14,11,ink);
+   }
+ }
+ // Mark the 8 successive VM programs only when a rate sample is current.
+ // The active marker is a slowed-down illustration, never a cycle counter.
+ function programBand(g,which,y){
+   text(g,'VM',533,y,12,bright);
+   for(let j=0;j<8;j++){
+     const x=559+j*26,here=j===which;
+     g.fillStyle=here?'#fbb055':'#251c15';g.fillRect(x-11,y-9,22,18);
+     g.strokeStyle=here?bright:'#896339';g.lineWidth=1;g.strokeRect(x-11,y-9,22,18);
+     if(here)glow(g,x,y,33,21,.43);
+     text(g,'0'+(j+1),x,y+.5,11,here?'#191009':'#c79760');
+   }
+ }
+ // A selected mechanism gets a second, slower explanatory trace inside
+ // the canvas. Only algorithm names and constants are shown, no fake hashes.
+ const traces=[
+   ['JOB BLOB','NONCE [108..111]','BLAKE2b','SEED'],
+   ['AES','2 MiB / THREAD','LOAD','STORE'],
+   ['8 PROGRAMS','384 INSTRUCTIONS','2,048 LOOPS','MIX'],
+   ['RX HASH','BLOB ∥ HASH','BLAKE2b-256','COMMITMENT'],
+   ['COMMITMENT','SHARE TARGET','IF MET · SUBMIT','POOL REPLY']
+ ];
+ function anatomy(g,t,y,index,active){
+   const parts=traces[index],pos=t*.84%4;
+   for(let j=0;j<4;j++){
+     const x=325+210*j,hot=active&&Math.floor(pos)===j;
+     if(j!==0)text(g,'→',x-105,y,16,'#a46838');
+     if(hot)glow(g,x,y,130,23,.4,'ice');
+     text(g,parts[j],x,y,14,hot?ice:bright);
+     poly(g,[[x-83,y+13],[x+83,y+13]],'#7a5630',1.25);
+     if(hot){
+       const to=x-83+166*(pos%1);
+       poly(g,[[x-83,y+13],[to,y+13]],ice,1.75);
+       flare(g,to,y+13,6,'ice');
+     }
+   }
+ }
+ function attach(canvas){
+   const g=canvas.getContext('2d',{alpha:false}),mat=die(),base=sheet(1,1);
+   let options={},seen=true,closed=false,raf=0,last=0,clock=0,travel=0,build=0,velocity=1;
+   let pulses={},reply=null,amount=0,scale=1;
+   const age=name=>clock-(pulses[name]??-100);
+   const kick=name=>clamp(1-age(name)/1.55,0,1);
+   const hashing=()=>options.phase==='mining'&&options.rate>0;
+   const preparing=()=>options.phase==='initializing';
+   function paint(){
+     const ratio=Math.min(1.6,window.devicePixelRatio||1);
+     const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
+     if(!w||!h)return;
+     if(canvas.width!==w||canvas.height!==h||base.width!==w||base.height!==h){
+       canvas.width=base.width=w;canvas.height=base.height=h;
+       scale=w/1280;
+       const b=base.getContext('2d');b.setTransform(scale,0,0,scale,0,h*.51);
+       ground(b,1280,h/scale+18);
+     }
+     g.setTransform(1,0,0,1,0,0);g.drawImage(base,0,0);
+     g.setTransform(scale,0,0,scale,0,h*.51);
+     const active=hashing(),loading=preparing(),a=age(reply);
+     const diagramHeight=h/scale,readable=canvas.clientWidth>=800;
+     const which=active?Math.floor(travel*1.32)%8:-1;
+     const inspecting=options.focus!=null;
+     const mode=options.focus===1||options.focus===2;
+     const share=reply&&a<2.5?reply:null;
+     const lanes=clamp(Math.ceil(12*(options.threads||1)/(options.capacity||1)),1,12);
+     const heat=active?clamp(velocity*.48+kick('speed')*.4,0,1):0;
+     if(active){
+       transfer(g,travel,1+lanes,age('job'),kick('speed'),share,a);
+       loop(g,travel,mode);
+     }
+     // Keep the program indicator clear of the top-left status stamp.
+     if(readable&&diagramHeight>=263)programBand(g,which,-Math.min(146,diagramHeight*.51-19));
+     const nodes=[
+       ()=>input(g,travel,kick('job')),
+       ()=>memory(g,travel+build,loading,kick('dataset_ready')),
+       ()=>core(g,travel,mat,heat,active,which),
+       ()=>fuse(g,travel,active),
+       ()=>target(g,travel,share,a,amount)
+     ];
+     nodes.forEach((paintNode,i)=>at(g,128+256*i,0,()=>{
+       const focus=options.focus===i;
+       if(focus){
+         glow(g,0,0,172,121,.38,'ice');
+         for(const d of [-1,1])for(const sign of [-1,1]){
+           poly(g,[[d*98,sign*105],[d*116,sign*105],[d*116,sign*88]],ice,1.55);
+         }
+         g.scale(1.085,1.085);
+       }
+       const lit=active||loading&&i===1||i===4&&share||focus;
+       alpha(g,lit?1:.56,paintNode);
+     }));
+     if(inspecting&&readable&&diagramHeight>=317){
+       anatomy(g,travel,Math.min(202,diagramHeight*.49-26),options.focus,active);
+     }
+     if(!active&&!loading&&!share){
+       g.fillStyle=options.phase==='disconnected'||options.phase==='lost'?'#0a091160':'#07090e26';
+       g.fillRect(0,-h/scale,1280,h*2/scale);
+     }
+   }
+   function invalidate(){
+     if(!closed&&seen&&!document.hidden&&!raf)raf=requestAnimationFrame(frame);
+   }
+   function frame(now){
+     raf=0;
+     if(closed||!seen||document.hidden)return;
+     const moving=!options.paused&&(hashing()||preparing()||
+       options.phase==='mining'&&(age(reply)<2.5||age('job')<1.6));
+     if(moving&&last&&now-last<1000/30-1){invalidate();return;}
+     const dt=last?clamp((now-last)*.001,0,.12):0;
+     last=moving?now:0;
+     if(moving){
+       clock+=dt;
+       if(hashing()){
+         // A logarithmic curve keeps small and large CPUs readable.
+         const desired=clamp(.32+.41*Math.log2(1+options.rate/1300),.32,2.7);
+         velocity+=(desired-velocity)*(1-Math.exp(-4*dt));
+         travel+=dt*velocity;
+       }
+       if(preparing())build+=dt;
+     }
+     paint();
+     if(moving)invalidate();
+   }
+   function visibility(){
+     if(document.hidden||!seen){cancelAnimationFrame(raf);raf=last=0;pulses={};reply=null;}
+     else invalidate();
+   }
+   const resize=new ResizeObserver(invalidate);resize.observe(canvas);
+   const watch=new IntersectionObserver(entries=>{seen=entries[0].isIntersecting;visibility();});
+   watch.observe(canvas);document.addEventListener('visibilitychange',visibility);
+   function reset(){pulses={};reply=null;last=travel=clock=build=0;velocity=1;invalidate();}
+   return {
+     update(next){
+       const changed=Object.keys(next).some(k=>next[k]!==options[k]);
+       if(next.paused!==options.paused||next.phase!==options.phase&&next.phase!=='mining'){pulses={};reply=null;last=0;}
+       options=next;if(changed)invalidate();
+     },
+     event(kind,delta){
+       if(options.paused||!seen||document.hidden)return;
+       pulses[kind]=clock;
+       if(kind==='accepted'||kind==='rejected'){reply=kind;amount=delta;}
+       invalidate();
+     },
+     reset,
+     destroy(){closed=true;cancelAnimationFrame(raf);resize.disconnect();watch.disconnect();document.removeEventListener('visibilitychange',visibility);}
+   };
+ }
+ return Object.freeze({attach});
 })();

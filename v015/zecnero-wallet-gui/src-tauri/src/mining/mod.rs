@@ -4,6 +4,8 @@ use serde_json::Value;
 #[cfg(desktop)]
 mod config;
 #[cfg(desktop)]
+mod cpu;
+#[cfg(desktop)]
 mod engine;
 #[cfg(desktop)]
 mod package;
@@ -37,7 +39,7 @@ pub(crate) use desktop::{shutdown, Session};
 #[cfg(desktop)]
 mod desktop {
     use super::super::{lock, status};
-    use super::{config, engine, package, AppState};
+    use super::{config, cpu, engine, package, AppState};
     use serde::Deserialize;
     use serde_json::{json, Value};
     use std::{
@@ -165,11 +167,12 @@ mod desktop {
             }
             Request::Init => {
                 eligible(app)?;
+                let cpu_model = cpu::model();
                 let component = package::locate(&app.config_dir).err();
                 let v = lock(&app.view);
                 let pools: Value = serde_json::from_str(config::CATALOG).map_err(|_| "catalog")?;
                 Ok(
-                    json!({"ua":v.u_address,"ta":v.t_address,"tiers":config::threads(),"pools":pools,
+                    json!({"ua":v.u_address,"ta":v.t_address,"cpu_model":cpu_model,"tiers":config::threads(),"pools":pools,
                     "package":package::package(),"component":component,"live":m.live,"snapshot":m.engine.snapshot()}),
                 )
             }

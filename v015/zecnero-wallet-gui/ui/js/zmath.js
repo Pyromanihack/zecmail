@@ -156,7 +156,7 @@
         el.dataset.state = 'source';
         el.title = lang === 'zh' ? '无法显示公式，已保留 LaTeX 源码' :
           lang === 'ko' ? '수식을 표시할 수 없어 LaTeX 원문을 보여 줍니다.' :
-          'Cannot render this formula. Showing LaTeX source.';
+          globalThis.ZecI18n?.t?.('Cannot render this formula. Showing LaTeX source.') || 'Cannot render this formula. Showing LaTeX source.';
       }
     }
     if (typeof source !== 'string' || source.length > MAX_BYTES || !source.trim() ||

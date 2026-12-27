@@ -28,7 +28,8 @@
   };
   function tr(key) {
     const lang = document.documentElement.lang;
-    return labels[key][lang === 'zh-CN' ? 1 : lang === 'ko' ? 2 : 0];
+    return lang === 'zh-CN' ? labels[key][1] : lang === 'ko' ? labels[key][2] :
+      globalThis.ZecI18n?.t?.(labels[key][0]) || labels[key][0];
   }
   function el(tag, cls, ...children) {
     const node = document.createElement(tag);

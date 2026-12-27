@@ -525,6 +525,50 @@ async function screenshots(page){
     console.log(file);
   }
 }
+// ZECMAIL_UI_LOCALES=1 reuses the English fixture while switching only the
+// display language. Add ZECMAIL_UI_SHOTS=<directory> to save one view per locale.
+async function checkExtraLocales(page){
+  const cases={
+    fr:['Communauté','Boîte de réception','Toutes les rubriques','Vérifier les frais','Règles de la communauté'],
+    ja:['コミュニティ','受信トレイ','すべて','手数料を確認','コミュニティルール'],
+    it:['Community','Posta in arrivo','Tutte le sezioni','Verifica commissione','Regole della community'],
+    de:['Community','Posteingang','Alle Bereiche','Gebühr prüfen','Community-Regeln']
+  };
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto(community+'?fixture=en&persist=1');
+  await page.click('#rules-ack');
+  if(shots)await mkdir(shots,{recursive:true});
+  for(const [lang,[home,inbox,all,fee,rules]] of Object.entries(cases)){
+    // The normal preference change reloads the page. The init script must
+    // not set the language on this route or persistence would go untested.
+    await page.selectOption('#language',lang);
+    await page.waitForSelector('html[lang="'+lang+'"] #timeline article:nth-of-type(5)');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('zecmail.ui.locale.v1')),lang);
+    assert.equal(await page.inputValue('#language'),lang);
+    assert.equal((await page.locator('#community-open[aria-current="page"]').textContent()).trim(),home);
+    assert.ok((await page.locator('#nav button').allTextContents()).some(s=>s.trim()===inbox));
+    assert.equal(await page.locator('#forum-rules').getAttribute('aria-label'),rules);
+    assert.equal((await page.locator('#composer .controls .primary').textContent()).trim(),fee);
+    assert.equal(await boardTab(page,'all').getAttribute('aria-label'),all);
+    assert.deepEqual(await page.locator('#boards button').evaluateAll(nodes=>nodes.map(n=>n.dataset.board)),['all',...boards]);
+    assert.deepEqual(await page.locator('#timeline article .post-snippet').allTextContents(),boards.map(slug=>examples[slug].en));
+    if(shots){
+      await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
+      await page.mouse.move(2,2);
+      await page.screenshot({path:resolve(shots,'Community-'+lang+'.png'),animations:'disabled'});
+    }
+    const field=page.locator('#composer textarea');
+    await field.fill('Community rules');
+    await boardTab(page,'frequency').click();
+    assert.equal(await field.inputValue(),'Community rules');
+    assert.equal(await page.inputValue('#post-board'),'frequency');
+    await page.click('#timeline article .post-toggle');
+    assert.equal(await page.locator('#timeline article .copy').textContent(),examples.frequency.en);
+    await field.fill('');
+    assert.deepEqual(await page.evaluate(()=>[window.attempts,window.published,window.loads]),[[],[],[]]);
+    console.log('PASS community',lang,'preferences, navigation, boards, unchanged posts and draft');
+  }
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.platform==='win32'?'msedge':undefined,headless:true,args:['--disable-background-networking','--no-first-run']});
   try{
@@ -536,7 +580,7 @@ async function screenshots(page){
     await page.addInitScript(({examples,story})=>{
       const params=new URL(location.href).searchParams;
       const fixture=params.get('fixture');
-      if(fixture)localStorage.setItem('zecmail.ui.locale.v1',fixture);
+      if(fixture&&!params.has('persist'))localStorage.setItem('zecmail.ui.locale.v1',fixture);
       const me=fixture?'a2b9d6e4'.repeat(8):'a'.repeat(64), author='b'.repeat(64);
       const data={me,network:'regtest', events:[],saved:[],blocked:[],reports:[],filters:[],relays:[],kubo:'http://127.0.0.1:5001',gateway:'http://127.0.0.1:8080',personalized:false,auto_media:false,pending:0};
       function publish(author,req){
@@ -645,6 +689,11 @@ async function screenshots(page){
         return snapshot();
       }}};
     },{examples,story});
+    if(process.env.ZECMAIL_UI_LOCALES==='1'){
+      await checkExtraLocales(page);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if(shots){
       await screenshots(page);
       assert.deepEqual(errors,[]);

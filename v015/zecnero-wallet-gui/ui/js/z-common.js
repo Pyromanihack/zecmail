@@ -3,7 +3,7 @@
   'use strict';
   const page = location.pathname.split('/').pop();
   const call = op => root.api('community', {req:{op}});
-  const T = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[root.ZecI18n.locale()] || en);
+  const T = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[root.ZecI18n.locale()] || globalThis.ZecI18n?.t?.(en) || en);
   const short = id => '#' + id.slice(0,8).toUpperCase();
   const mark = () => {
     const n = document.createElement('span');

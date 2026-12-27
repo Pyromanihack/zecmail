@@ -2,7 +2,7 @@
  * dialog and are removed on reset, session change, page hide or close. */
 (function () {
   'use strict';
-  const tr = (en,zh,ko) => ({'zh-CN':zh,ko}[document.documentElement.lang] || en);
+  const tr = (en,zh,ko) => ({'zh-CN':zh,ko}[document.documentElement.lang] || globalThis.ZecI18n?.t?.(en) || en);
   const title = () => tr('2-of-3 treasury','三取二金库','2/3 금고');
   const address = value => typeof value === 'string' && /^nu1[a-z0-9]{24,500}$/.test(value);
   const transaction = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);

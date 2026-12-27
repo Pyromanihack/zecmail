@@ -16,7 +16,7 @@
   var OWN_PRIVACY = 'With your own node nothing leaves this computer except what your node shares with the ' +
     'network: the transactions you send. Your keys, the scan for your coins and signing stay here.';
 
-  const tr = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[window.ZecI18n.locale()] || en);
+  const tr = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[window.ZecI18n.locale()] || globalThis.ZecI18n?.t?.(en) || en);
   function nodeStatus(r) {
     const fallback=tr('Check the installation, or choose a public or custom node.','请检查安装，或改用公共节点或自定义节点。','설치를 확인하거나 공용 또는 사용자 지정 노드를 선택하세요.');
     const id=r?.phase;

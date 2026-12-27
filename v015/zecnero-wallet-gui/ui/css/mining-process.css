@@ -1,0 +1,71 @@
+/* CPU telemetry and the five linked stages */
+main{max-width:1900px;padding-top:18px}
+header{margin-bottom:14px}
+#demo{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:7px 12px;border:1px solid #38312b;background:#191714}
+#demo strong{font-size:12px;font-weight:500;color:#e7be91}
+#triggers{display:flex;gap:5px;flex-wrap:wrap}
+#triggers button{font-size:12px;background:#25221f;border:1px solid #473a2f;color:#ffcb8c;padding:5px 10px;border-radius:6px}
+#triggers button[data-fire=accepted]{color:#63e1b2;border-color:#285344;background:#152722}
+#triggers button[data-fire=rejected]{color:#ff8977;border-color:#69362a;background:#2c1c19}
+#triggers button:hover{background:#47321e}
+#triggers button:disabled{opacity:.45}
+.metrics{padding:13px 4px;margin-bottom:13px}
+.metrics strong{margin:2px 0;font-size:clamp(17px,1.9vw,29px)}
+.visual{background:#100f10;border-color:#4b3621;margin-bottom:16px;padding:0;position:relative;overflow:hidden;isolation:isolate}
+.device{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #39312a;background:linear-gradient(106deg,#241b13,#161514 49%,#151517)}
+.chip-mark{width:36px;flex-shrink:0;color:#ffb060;filter:drop-shadow(0 0 5px #ff8d3436)}
+#cpuName{font:600 clamp(15px,1.35vw,20px)/1.28 'Chakra Petch',system-ui;color:#fff3df;overflow-wrap:anywhere}
+#cpuMeta{font:12px var(--mono);color:#bcb0a5;display:block;margin-top:3px}
+.processor{min-width:0;flex:1}
+#lanes{display:flex;gap:3px;align-items:center;height:24px;flex-shrink:0}
+#lanes i{height:21px;transform:skew(-12deg);width:4px;border-radius:1px;background:#40372e}
+#lanes i.on{background:linear-gradient(#ffeab1,#ff8c30);box-shadow:0 0 7px #ec963242}
+#theater,#pauseFx,#follow{display:flex;align-items:center;justify-content:center;background:#ffffff04;color:#d8c9b5;border-color:#473d33;padding:7px 11px;font:500 12px/1.5 system-ui;white-space:nowrap;min-width:fit-content}
+#theater{color:#ffcb8c}
+#projection{position:relative;background:#0c0b0b}
+#machine{width:100%;height:clamp(230px,21.8vw,395px);cursor:pointer;display:block;touch-action:pan-y}
+#announce,#measured{position:absolute;top:13px;z-index:1;display:flex;align-items:center;gap:8px;font:12px var(--mono);color:#e9bc86;pointer-events:none}
+#announce{left:20px}
+#announce strong{font:600 14px/1.35 'Chakra Petch',system-ui;color:#f7efdf;padding-right:6px}
+#pulse{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}
+#measured{right:20px;color:#afa393;font-size:11px}
+#announce[data-state=accepted]{color:#65efc3}
+#announce[data-state=rejected],#announce[data-state=disconnected],#announce[data-state=error]{color:#ff8377}
+#announce[data-state=job],#announce[data-state=dataset],#announce[data-state=dataset_ready]{color:#90e5ff}
+#announce[data-state=idle],#announce[data-state=stopped]{color:#ac9d90}
+#flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #493522;background:#111113}
+#flow button{display:grid;box-shadow:inset 0 2px transparent;background:none;align-content:start;border:0;border-left:1px solid #292728;border-radius:0;padding:12px 4px 11px;gap:4px;transition:background-color .18s}
+#flow button:first-child{border:none}
+#flow button:focus-visible{outline-offset:-4px}
+#flow button:hover{background:#241b14}
+#flow button[aria-pressed=true]{background:linear-gradient(#3d2815,#1e1814);box-shadow:inset 0 2px #ffad56}
+#flow button small{font:11px var(--mono);letter-spacing:.08em;color:#c48d57}
+#flow button b{font-size:14px;font-weight:600;color:#e9e4dd}
+#flow button span{font:500 12px var(--mono);color:#b7b6be;overflow-wrap:anywhere}
+#flow button[aria-pressed=true] :is(small,span){color:#ffbd6e}
+#explain{display:flex;gap:14px;align-items:center;padding:11px 19px;border-top:1px solid #30271e;background:#171618}
+#explain p{margin:0;font-size:13px;color:#e8e3da;line-height:1.5}
+#explain small{display:block;color:#adabb2;font:12px/1.55 var(--mono);margin-top:2px}
+#follow[aria-pressed=true]{color:#ffc788;border-color:#6d4823;background:#2c2118}
+#follow::before{content:'◎';margin-right:6px;font-size:16px;line-height:1}
+.layout{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:14px}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:12px;align-content:start}
+.side .rewards{grid-column:1/-1}
+#settings{height:100%}
+.options{flex-wrap:wrap;gap:6px}
+.choice button{padding:6px 9px}
+#events{max-height:158px;font-size:11px}
+#events time{font-size:10px}
+.line b{font-size:12px}
+#poolInfo{font-size:13px;line-height:1.65}
+[data-theater] :is(aside,.layout,footer){display:none}
+[data-theater] main{max-width:2130px;padding:12px 2vw}
+[data-theater] #machine{height:clamp(255px,calc(100vh - 515px),50vw)}
+[data-theater] .visual{margin-bottom:0}
+[data-theater] header{margin-bottom:8px}
+[data-theater] #flow button{padding:14px 4px}
+@media(min-width:1540px){.device{padding:17px 22px}#flow button b{font-size:16px}#flow button span{font-size:14px}#explain p{font-size:14px}}
+@media(max-width:1270px){.layout{grid-template-columns:1fr}.side{grid-template-columns:repeat(3,minmax(0,1fr))}.side .rewards{grid-column:auto}#lanes{display:none}.device{padding:13px;gap:9px}#flow button b{font-size:13px}#flow button small{font-size:10px}#flow button span{font-size:11px}#measured,#announce{font-size:11px}}
+@media(max-width:850px){.device{flex-wrap:wrap;gap:7px}#cpuMeta{font-size:11px}#theater,#pauseFx,#follow{padding:5px 8px}#machine{height:210px}#flow button span{font-size:10px}#flow button small{letter-spacing:0}#explain{padding:9px 11px;gap:10px}.side{display:flex}#measured,#announce{top:10px}#measured{right:10px}#announce{left:10px}#explain small{font-size:11px}.chip-mark{width:30px}}
+@media(max-width:640px){.processor{min-width:80%}#theater,#pauseFx{flex:1}#measured{position:static;padding:0 10px 5px;font-size:10px}#announce{position:static;padding:9px 10px 3px}#machine{height:clamp(118px,29vw,196px)}#flow button{padding:9px 1px}#flow button small{font-size:9px}#flow button b{font-size:11px;overflow-wrap:anywhere}#flow button span{font-size:9px}#explain{align-items:start;flex-direction:column}#explain p{font-size:12px}#flow button small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#triggers button{padding:5px 7px}[data-theater] #machine{height:40vw}#cpuName{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#flow button{transition:none}}

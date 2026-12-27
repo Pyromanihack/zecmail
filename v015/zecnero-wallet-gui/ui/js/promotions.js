@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let api, market, review, feed=false, collapsed=false, tipTime, observedAt, ticker;
-  const tr = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[ZecI18n.locale()] || en);
+  const tr = (en,zh,ko) => ({'zh-CN':zh,'ko-KR':ko}[ZecI18n.locale()] || globalThis.ZecI18n?.t?.(en) || en);
   const title = () => tr('Mainnet pins','主网置顶','메인넷 고정');
   const pinTitle = () => tr('Paid pin · Mainnet','付费置顶 · 主网','유료 고정 · 메인넷');
   const pref = 'zecmail.ui.hide-promotions.v1';

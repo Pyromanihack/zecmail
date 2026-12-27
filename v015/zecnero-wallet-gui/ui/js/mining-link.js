@@ -3,7 +3,7 @@
   'use strict';
   const available=!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const tr=(en,zh,ko)=>{const lang=window.ZecI18n?.locale()||document.documentElement.lang;
-    return lang.startsWith('zh')?zh:lang.startsWith('ko')?ko:en;};
+    return lang.startsWith('zh')?zh:lang.startsWith('ko')?ko:window.ZecI18n?.t?.(en)||en;};
   const open=()=>go('mining.html');
   window.ZMiningLink=Object.freeze({available,open,title:()=>tr('Mining','挖矿','채굴')});
   if(!available||location.pathname.endsWith('/mining.html'))return;

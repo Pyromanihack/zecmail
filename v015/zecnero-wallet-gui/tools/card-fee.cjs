@@ -31,7 +31,8 @@ function setup({lang, serialized}) {
       // commands.rs returns zmr() in MailFeeView, format_zmr() in the final preview.
       const unit = cmd === 'mail_fee_probe' ? ' ZMR' : '';
       return {id:'preview',network:'Mainnet',hpke:serialized,subject:req.subject,recipient:identity.address,
-        bytes:1100,fragments:3,amount:'0.00010000'+unit,fee:'0.00005000'+unit,total:'0.00015000'+unit,
+        bytes:1100,fragments:3,fragment_amount:'0.00000054'+unit,
+        amount:'0.00000162'+unit,fee:'0.00005000'+unit,total:'0.00005162'+unit,
         expiry_height:44};
     }
     if (cmd === 'community' && req.op === 'z_cards') return [];
@@ -44,8 +45,10 @@ function setup({lang, serialized}) {
 }
 
 function checkAmounts(text) {
-  assert.equal((text.match(/\bZMR\b/g)||[]).length,3,text);
-  for (const value of ['0.00010000 ZMR','0.00005000 ZMR','0.00015000 ZMR']) {
+  assert.equal((text.match(/\bZMR\b/g)||[]).length,5,text);
+  assert(text.includes('nu1synthetic'),text);
+  assert(!/ZMR\s+ZMR/.test(text),text);
+  for (const value of ['0.00000054 ZMR','0.00000162 ZMR','0.00000000 ZMR','0.00005000 ZMR','0.00005162 ZMR']) {
     assert(text.includes(value),text);
   }
 }
@@ -55,7 +58,8 @@ function checkAmounts(text) {
     headless:true,args:['--disable-background-networking','--no-first-run']});
   try {
     const issues = [];
-    for (const [lang,width,serialized] of [['en',1320,false],['zh-CN',360,true],['ko',390,false]]) {
+    for (const [lang,width,serialized] of [['en',1320,false],['zh-CN',360,true],['ko',390,false],
+          ['fr',1320,true],['ja',390,false],['it',1320,false],['de',390,true]]) {
       const page = await browser.newPage({offline:true,viewport:{width,height:810}});
       page.setDefaultTimeout(5000);
       page.on('pageerror',err=>issues.push(err.message));
@@ -75,7 +79,7 @@ function checkAmounts(text) {
       await page.fill('#mail-subject','test');
       await page.fill('#mail-body','literal \\n in user text');
       await page.click('#mail-fee-preview');
-      await page.locator('#mail-fee-result:has-text("0.00015000")').waitFor();
+      await page.locator('#mail-fee-result:has-text("0.00005162")').waitFor();
       checkAmounts(await page.locator('#mail-fee-result').innerText());
       await page.click('#mail-send-prepare');
       await page.locator('#mail-send-panel').waitFor();

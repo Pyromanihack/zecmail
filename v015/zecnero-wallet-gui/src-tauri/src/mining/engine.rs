@@ -24,6 +24,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone, Serialize)]
 pub struct Event {
+    pub seq: u64,
     pub at_secs: u64,
     pub kind: String,
     pub value: Option<u64>,
@@ -35,13 +36,20 @@ pub struct Snapshot {
     pub phase: String,
     pub uptime_secs: u64,
     pub hashrate: Option<f64>,
+    pub rate_age_secs: Option<u64>,
     pub accepted: u64,
     pub rejected: u64,
     pub height: Option<u64>,
+    pub difficulty: Option<String>,
+    pub dataset_ready_ms: Option<u64>,
     pub threads: Option<u32>,
+    // CPU READY reports worker scratchpads, separate from the RandomX dataset.
+    pub memory_kib: Option<u64>,
+    pub huge_pages: Option<String>,
     pub jobs: u64,
     pub latency_ms: Option<u32>,
     pub history: Vec<f64>,
+    pub event_seq: u64,
     pub events: Vec<Event>,
 }
 
@@ -52,13 +60,19 @@ impl Default for Snapshot {
             phase: "idle".into(),
             uptime_secs: 0,
             hashrate: None,
+            rate_age_secs: None,
             accepted: 0,
             rejected: 0,
             height: None,
+            difficulty: None,
+            dataset_ready_ms: None,
             threads: None,
+            memory_kib: None,
+            huge_pages: None,
             jobs: 0,
             latency_ms: None,
             history: vec![],
+            event_seq: 0,
             events: vec![],
         }
     }
@@ -196,12 +210,24 @@ impl Run {
     fn tick(&mut self) {
         if let Some(start) = self.started {
             self.data.uptime_secs = start.elapsed().as_secs();
-            if self
+            self.data.rate_age_secs = self
                 .speed_at
-                .is_some_and(|at| self.data.uptime_secs.saturating_sub(at) > 45)
-            {
+                .map(|at| self.data.uptime_secs.saturating_sub(at));
+            if self.data.rate_age_secs.is_some_and(|age| age > 45) {
                 self.data.hashrate = None;
             }
+        }
+    }
+
+    fn observe(&mut self, line: &str) {
+        self.tick();
+        if self.data.observe(line) {
+            self.speed_at = Some(self.data.uptime_secs);
+        } else if self.data.rate_age_secs.is_none() {
+            self.speed_at = None;
+        }
+        if self.data.phase == "error" {
+            let _ = self.end("error");
         }
     }
 
@@ -212,7 +238,9 @@ impl Run {
             self.tick();
             self.started = None;
             self.data.running = false;
-            self.data.hashrate = None;
+            self.speed_at = None;
+            self.data.clear_job();
+            self.data.clear_worker();
             self.data.phase = event.into();
             self.data.event(event, None);
         }
@@ -266,12 +294,7 @@ impl Engine {
                 lines(stdout, |line| {
                     let mut s = lock(&reader);
                     if s.data.running {
-                        s.tick();
-                        if s.data.observe(line) {
-                            s.speed_at = Some(s.data.uptime_secs);
-                        } else if s.data.phase == "error" {
-                            let _ = s.end("error");
-                        }
+                        s.observe(line);
                     }
                 });
                 // Any unexpected exit, broken pipe, or loss of the telemetry
@@ -347,12 +370,53 @@ fn rate(s: &str, unit: &str) -> Option<f64> {
     (0.0..=1e15).contains(&value).then_some(value)
 }
 
+// Preserve the miner's compact precision. A rounded "123K" cannot tell us
+// the exact Stratum target. Arbitrary response strings must never reach IPC.
+fn difficulty(token: &str) -> Option<String> {
+    if token.len() > 16 {
+        return None;
+    }
+    let value = token.strip_suffix(['K', 'M', 'G']).unwrap_or(token);
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let valid = match value.split_once('.') {
+        Some((whole, frac)) => digits(whole) && digits(frac),
+        None => digits(value),
+    };
+    (valid && value.bytes().any(|b| matches!(b, b'1'..=b'9'))).then(|| token.to_owned())
+}
+
+fn page_ratio(token: &str) -> Option<String> {
+    let (used, total) = token.split_once('/')?;
+    let used = used.parse::<u32>().ok()?;
+    let total = total.parse::<u32>().ok()?;
+    (used <= total && total > 0).then(|| format!("{used}/{total}"))
+}
+
 impl Snapshot {
+    fn clear_job(&mut self) {
+        self.height = None;
+        self.difficulty = None;
+        self.hashrate = None;
+        self.rate_age_secs = None;
+        self.latency_ms = None;
+    }
+
+    fn clear_worker(&mut self) {
+        self.dataset_ready_ms = None;
+        self.threads = None;
+        self.memory_kib = None;
+        self.huge_pages = None;
+    }
+
     fn event(&mut self, kind: &'static str, value: Option<u64>) {
+        // Multiple events can arrive in one second. The UI consumes each
+        // once even when polling repeatedly or after the ring rotates.
+        self.event_seq = self.event_seq.saturating_add(1);
         if self.events.len() >= 24 {
             self.events.remove(0);
         }
         self.events.push(Event {
+            seq: self.event_seq,
             at_secs: self.uptime_secs,
             kind: kind.to_owned(),
             value,
@@ -381,7 +445,7 @@ impl Snapshot {
         match parts.as_slice() {
             ["net", "use", "pool", ..] => {
                 self.phase = "connecting".into();
-                self.hashrate = None;
+                self.clear_job();
                 self.event("connected", None);
             }
             ["net", "new", "job", "from", _, rest @ ..] => {
@@ -390,10 +454,14 @@ impl Snapshot {
                 let algo = rest.windows(2).find(|w| w[0] == "algo").map(|w| w[1]);
                 if !matches!(algo, Some("rx/zecnero2" | "randomx/zecnero2" | "rx/zmr2")) {
                     self.phase = "error".into();
-                    self.hashrate = None;
+                    self.clear_job();
                     return false;
                 }
                 self.jobs = self.jobs.saturating_add(1);
+                self.difficulty = rest
+                    .windows(2)
+                    .find(|w| w[0] == "diff")
+                    .and_then(|w| difficulty(w[1]));
                 self.height = rest
                     .windows(2)
                     .find(|w| w[0] == "height")
@@ -403,12 +471,31 @@ impl Snapshot {
                 }
                 self.event("job", self.height);
             }
-            ["randomx", "init", "dataset", ..] => {
+            ["randomx", "init", "dataset", ..] if self.phase != "disconnected" => {
                 self.phase = "initializing".into();
+                self.clear_worker();
                 self.hashrate = None;
+                self.rate_age_secs = None;
                 self.event("dataset", None);
             }
-            ["cpu", "READY", "threads", p, ..] => {
+            ["randomx", "dataset", "ready", elapsed, "ms)"]
+            | ["randomx", _, "dataset", "ready", elapsed, "ms)"]
+                if self.phase != "disconnected" =>
+            {
+                // A NUMA-enabled build also prefixes the line with a node ID.
+                if parts.len() == 6
+                    && !parts[1]
+                        .strip_prefix('#')
+                        .is_some_and(|n| count(n).is_some())
+                {
+                    return false;
+                }
+                if let Some(ms) = elapsed.strip_prefix('(').and_then(count) {
+                    self.dataset_ready_ms = Some(ms);
+                    self.event("dataset_ready", Some(ms));
+                }
+            }
+            ["cpu", "READY", "threads", p, rest @ ..] if self.phase != "disconnected" => {
                 if let Some(n) = p
                     .split('/')
                     .next()
@@ -416,16 +503,23 @@ impl Snapshot {
                     .filter(|n| *n > 0)
                 {
                     self.threads = Some(n);
-                    if self.phase != "disconnected" {
-                        self.phase = "mining".into();
-                    }
+                    self.memory_kib = rest
+                        .windows(3)
+                        .find(|w| w[0] == "memory" && w[2] == "KB")
+                        .and_then(|w| count(w[1]));
+                    self.huge_pages = rest
+                        .windows(4)
+                        .find(|w| w[0] == "huge" && w[1] == "pages" && w[2].ends_with('%'))
+                        .and_then(|w| page_ratio(w[3]));
+                    self.phase = "mining".into();
                     self.event("ready", Some(n.into()));
                 }
             }
             ["miner", "speed", "10s/60s/15m", short, _, _, unit, ..]
-                if self.phase != "disconnected" =>
+                if !matches!(self.phase.as_str(), "disconnected" | "connecting") =>
             {
                 self.hashrate = rate(short, unit);
+                self.rate_age_secs = self.hashrate.map(|_| 0);
                 if let Some(h) = self.hashrate {
                     if h > 0.0 {
                         self.phase = "mining".into();
@@ -438,7 +532,9 @@ impl Snapshot {
                     return true;
                 }
             }
-            ["cpu", kind @ ("accepted" | "rejected"), pair, "diff", ..] => {
+            ["cpu", kind @ ("accepted" | "rejected"), pair, "diff", ..]
+                if self.phase != "disconnected" =>
+            {
                 let counters = pair
                     .strip_prefix('(')
                     .and_then(|p| p.strip_suffix(')'))
@@ -467,8 +563,7 @@ impl Snapshot {
             | ["net", _, "TLS", "error:", ..] => {
                 if self.phase != "disconnected" {
                     self.phase = "disconnected".into();
-                    self.hashrate = None;
-                    self.latency_ms = None;
+                    self.clear_job();
                     self.event("disconnected", None);
                 }
             }
@@ -490,18 +585,26 @@ mod tests {
             "[2026-02-14 12:34:56.738]  net      use pool private-address.invalid:3334 TLSv1.3",
             "net new job from private-address.invalid:3334 diff 51.2K algo rx/zecnero2 height 16755 (2 tx)",
             "randomx  init dataset algo rx/zecnero2 (8 threads) seed deadbeef",
+            "randomx  dataset ready (1234 ms)",
             "cpu      READY threads 7/8 (7) huge pages 0% 0/7 memory 14336 KB (241 ms)",
             "miner    speed 10s/60s/15m 14820.2 n/a n/a H/s max 15000.3 H/s",
-            "cpu      accepted (257/0) diff 51.2K (45 ms)",
-            "cpu      rejected (257/1) diff 51.2K \"private-address nu1PAYEE\" (33 ms)",
+            "cpu      accepted (257/0) diff 43K (45 ms)",
+            "cpu      rejected (257/1) diff 43K \"private-address nu1PAYEE\" (33 ms)",
         ] {
             s.observe(line);
         }
         assert_eq!(s.phase, "mining");
         assert_eq!(s.jobs, 1);
         assert_eq!(s.height, Some(16755));
+        assert_eq!(s.difficulty.as_deref(), Some("51.2K"));
+        assert_eq!(s.dataset_ready_ms, Some(1234));
+        assert_eq!(s.events[3].kind, "dataset_ready");
+        assert_eq!(s.events[3].value, Some(1234));
         assert_eq!(s.threads, Some(7));
+        assert_eq!(s.memory_kib, Some(14336));
+        assert_eq!(s.huge_pages.as_deref(), Some("0/7"));
         assert_eq!(s.hashrate, Some(14820.2));
+        assert_eq!(s.rate_age_secs, Some(0));
         assert_eq!(s.history, vec![14820.2]);
         assert_eq!((s.accepted, s.rejected), (257, 1));
         assert_eq!(s.latency_ms, Some(33));
@@ -512,11 +615,79 @@ mod tests {
         s.observe("net no active pools, stop mining");
         assert_eq!(s.phase, "disconnected");
         assert_eq!(s.hashrate, None);
+        assert!(s.height.is_none() && s.difficulty.is_none() && s.rate_age_secs.is_none());
         assert!(!s.observe("miner speed 10s/60s/15m 1.2 n/a n/a MH/s"));
+        s.observe("cpu accepted (258/1) diff 51.2K (37 ms)");
+        assert_eq!(s.accepted, 257);
+        assert_eq!(s.latency_ms, None);
         s.observe("net new job from 127.0.0.1:3333 diff 1K algo rx/zecnero2");
         assert_eq!(s.height, None);
+        assert_eq!(s.difficulty.as_deref(), Some("1K"));
         assert!(s.observe("miner speed 10s/60s/15m 1.2 n/a n/a MH/s"));
         assert_eq!(s.hashrate, Some(1_200_000.0));
+    }
+
+    #[test]
+    fn job_and_worker_fields_are_bounded_and_do_not_leak_between_updates() {
+        let mut s = Snapshot::default();
+        for val in ["51.2K", "51200", "1024M", "321G"] {
+            s.observe(&format!(
+                "net new job from localhost:3333 diff {val} algo rx/zecnero2"
+            ));
+            assert_eq!(s.difficulty.as_deref(), Some(val));
+        }
+        for val in [
+            "secret",
+            "1K<script>",
+            "NaN",
+            "12..4",
+            "9K2",
+            ".",
+            "0K",
+            "-1",
+            "1e4",
+            "12345678901234567",
+        ] {
+            s.observe(&format!(
+                "net new job from localhost:3333 diff {val} algo rx/zecnero2"
+            ));
+            assert_eq!(s.difficulty, None);
+        }
+        s.observe("randomx #0 dataset ready (714 ms)");
+        assert_eq!(s.dataset_ready_ms, Some(714));
+        s.observe("cpu READY threads 8/8 (8) huge pages 88% 7/8 memory 16384 KB (73 ms)");
+        assert_eq!(s.huge_pages.as_deref(), Some("7/8"));
+        assert_eq!(s.memory_kib, Some(16384));
+        s.observe("cpu READY threads 8/8 (8) huge pages 88% 9/8 memory secret KB (73 ms)");
+        assert_eq!(s.huge_pages, None);
+        assert_eq!(s.memory_kib, None);
+        s.observe("randomx init dataset algo rx/zecnero2 (8 threads) seed secret");
+        s.observe("randomx dataset ready (secret ms)");
+        assert_eq!(s.phase, "initializing");
+        assert!(s.dataset_ready_ms.is_none() && s.threads.is_none());
+        assert!(!serde_json::to_string(&s).unwrap().contains("secret"));
+    }
+
+    #[test]
+    fn zero_rate_is_a_sample_but_expiry_and_disconnect_are_distinct() {
+        let mut run = Run {
+            started: Some(Instant::now()),
+            ..Run::default()
+        };
+        run.observe("miner speed 10s/60s/15m 0 n/a n/a H/s");
+        assert_eq!(run.data.hashrate, Some(0.0));
+        assert_eq!(run.data.rate_age_secs, Some(0));
+        run.started = Some(Instant::now() - Duration::from_secs(60));
+        run.tick();
+        assert_eq!(run.data.hashrate, None);
+        assert!(run.data.rate_age_secs.unwrap() > 45);
+        run.observe("net no active pools, stop mining");
+        run.tick();
+        assert!(run.data.rate_age_secs.is_none() && run.speed_at.is_none());
+        run.observe("net new job from local:3333 diff 9999 algo rx/zecnero2");
+        run.observe("miner speed 10s/60s/15m 1501 n/a n/a H/s");
+        assert_eq!(run.data.hashrate, Some(1501.0));
+        assert_eq!(run.data.rate_age_secs, Some(0));
     }
 
     #[test]
@@ -542,6 +713,9 @@ mod tests {
         }
         assert_eq!(s.history.len(), 90);
         assert_eq!(s.events.len(), 24);
+        assert_eq!(s.event_seq, 401);
+        assert_eq!(s.events[0].seq, 378);
+        assert_eq!(s.events.last().unwrap().seq, s.event_seq);
         assert_eq!(s.hashrate, Some(3140.0));
         let mut run = Run {
             data: s,
@@ -613,6 +787,8 @@ mod tests {
                 let s = engine.snapshot();
                 if (marker == WAIT && s.hashrate == Some(87.6)) || (marker != WAIT && !s.running) {
                     assert_eq!(s.history, vec![87.6]);
+                    assert_eq!(s.events.first().unwrap().seq, 1);
+                    assert!(s.height.is_none() && s.difficulty.is_none());
                     break;
                 }
                 assert!(Instant::now() < until, "fixture timeout at {}", s.phase);

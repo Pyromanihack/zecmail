@@ -131,7 +131,8 @@
   };
   function t(key) {
     const i = { 'en-US': 0, 'zh-CN': 1, 'ko-KR': 2 }[root.ZecI18n.locale()] || 0;
-    return Object.hasOwn(strings, key) ? strings[key][i] : root.ZecI18n.display(key);
+    if (!Object.hasOwn(strings, key)) return root.ZecI18n.display(key);
+    return i ? strings[key][i] : root.ZecI18n.t?.(strings[key][0]) || strings[key][0];
   }
 
   function el(tag, text, cls) {

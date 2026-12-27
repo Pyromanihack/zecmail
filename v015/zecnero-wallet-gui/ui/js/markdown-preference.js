@@ -40,7 +40,7 @@
 
   function paint() {
     const [name, on, off, accessible, disable, enable, temporary] =
-      language[document.documentElement.lang] || language.en;
+      language[document.documentElement.lang] || language.en.map(s=>window.ZecI18n?.t?.(s)||s);
     label.textContent = name;
     state.textContent = plain ? off : on;
     button.setAttribute('aria-label', accessible);

@@ -26,7 +26,7 @@
     help:['Insert a Markdown block. No image upload.','按 Markdown 块写入正文，不上传图片。','이미지 업로드 없이 마크다운 블록을 삽입합니다.']
   };
   const language=()=>document.documentElement.lang.split('-')[0];
-  const t=k=>labels[k][language()==='zh'?1:language()==='ko'?2:0];
+  const t=k=>language()==='zh'?labels[k][1]:language()==='ko'?labels[k][2]:globalThis.ZecI18n?.t?.(labels[k][0])||labels[k][0];
   const size=s=>new TextEncoder().encode(s).length;
   function el(tag,cls,...contents){
     const n=document.createElement(tag); n.className=cls; n.append(...contents); return n;

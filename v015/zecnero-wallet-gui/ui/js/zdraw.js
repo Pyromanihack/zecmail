@@ -325,7 +325,7 @@
   };
   function translator(lang = document.documentElement.lang) {
     const i = /^zh/i.test(lang) ? 1 : /^ko/i.test(lang) ? 2 : 0;
-    return id => words[id][i];
+    return id => i ? words[id][i] : globalThis.ZecI18n?.t?.(words[id][0]) || words[id][0];
   }
   const icons = {
     title: 'M4 4h5v5H4z M15 4h5v5h-5z M4 15h5v5H4z M15 15h5v5h-5z M9 6.5h6 M9 17.5h6 M6.5 9v6 M17.5 9v6',

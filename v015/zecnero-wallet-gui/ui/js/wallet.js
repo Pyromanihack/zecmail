@@ -261,7 +261,7 @@
         .map(function (t) {
           var unread = t[0] === 'community' && st.communityUnread;
           return {
-            label: t[1], cur: tabOf === t[0] ? 'page' : 'false',
+            navId: t[0], label: t[1], cur: tabOf === t[0] ? 'page' : 'false',
             unread: unread, unreadLabel: unread ? window.CommunityUnread.label(unread) : null,
             bg: tabOf === t[0] ? '#2A2A2A' : 'transparent', fg: tabOf === t[0] ? ACCENT : '#D9D9D9',
             go: t[0] === 'settings' ? function () { go('settings.html?from=wallet'); } :

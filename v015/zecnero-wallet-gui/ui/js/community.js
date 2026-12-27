@@ -120,7 +120,7 @@
   }
   // The native build grants this capability. A public treasury address never does.
   const treasuryAdmin = s => s?.network === 'mainnet' && s.treasury_admin === true;
-  const treasuryTitle = () => ({'zh-CN':'三取二金库', 'ko-KR':'2/3 금고'}[locale()] || '2-of-3 treasury');
+  const treasuryTitle = () => ({'zh-CN':'三取二金库', 'ko-KR':'2/3 금고'}[locale()] || t('2-of-3 treasury'));
   let treasuryLoader, treasuryEpoch = 0;
   function closeTreasury() {
     ++treasuryEpoch;

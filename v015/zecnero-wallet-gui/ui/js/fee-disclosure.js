@@ -1,7 +1,7 @@
 /* Render only the wallet's current quote. Keep addresses out of logs and storage. */
 (function () {
   'use strict';
-  const tr = (en, zh, ko) => ({'zh-CN': zh, 'ko-KR': ko}[ZecI18n.locale()] || en);
+  const tr = (en, zh, ko) => ({'zh-CN': zh, 'ko-KR': ko}[ZecI18n.locale()] || globalThis.ZecI18n?.t?.(en) || en);
   const network = () => tr('Zecnero network fee', 'Zecnero 网络手续费', 'Zecnero 네트워크 수수료');
   const networkNote = () => tr(
     'The network fee has no fixed recipient address. Zecmail does not collect it.',

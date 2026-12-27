@@ -243,11 +243,8 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/plus-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/plus-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/plus-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
@@ -318,11 +315,8 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/shield-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/shield-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/shield-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
@@ -378,11 +372,8 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/shield-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/shield-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/shield-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
@@ -393,11 +384,8 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/shield-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/shield-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/shield-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
@@ -408,11 +396,8 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/plus-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/plus-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/plus-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
@@ -423,79 +408,68 @@
     height: 16px;
     margin-right: 7px;
     vertical-align: -3px;
-    background-color: currentColor;
-    -webkit-mask: url("../assets/icons/plus-action.svg")
-                  center / contain no-repeat;
-    mask: url("../assets/icons/plus-action.svg")
-          center / contain no-repeat;
+    background: url("../assets/icons/plus-action.svg") center / contain no-repeat;
+    filter: brightness(0) saturate(100%) invert(60%) sepia(68%) saturate(2000%) hue-rotate(335deg);
 }
 
 
-.side-nav button[data-zm-nav="Overview" i]::before {
+/* Wallet icons use stable route keys. Changing languages or hiding spending
+   routes in a viewing-only wallet must not remap any icon. */
+.side-nav [data-nav-key]::before {
     content: "";
+    flex: none;
     width: 28px;
     height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/overview.svg")
-                center / contain no-repeat;
+    background: center / contain no-repeat;
 }
-
-
-.side-nav button[data-zm-nav="Send" i]::before {
-    content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/send.svg")
-                center / contain no-repeat;
+.side-nav [data-nav-key="overview"]::before { background-image: url("../assets/icons/overview.svg"); }
+.side-nav [data-nav-key="send"]::before { background-image: url("../assets/icons/send.svg"); }
+.side-nav [data-nav-key="receive"]::before { background-image: url("../assets/icons/receive.svg"); }
+.side-nav [data-nav-key="history"]::before { background-image: url("../assets/icons/history.svg"); }
+.side-nav [data-nav-key="import"]::before { background-image: url("../assets/icons/key.svg"); }
+.side-nav [data-nav-key="vault"]::before { background-image: url("../assets/icons/vault.svg"); }
+.side-nav [data-nav-key="community"]::before { background-image: url("../assets/icons/network.svg"); }
+.side-nav [data-nav-key="mining"]::before { background-image: url("../assets/icons/mining-tile.svg"); }
+.side-nav [data-nav-key="settings"]::before { background-image: url("../assets/icons/settings.svg"); }
+.side-nav [aria-current="page"]::before { filter: brightness(1.24); }
+.side-nav [data-nav-key] { min-width:0; overflow-wrap:anywhere; }
+@media (min-width:721px) {
+    :is(:lang(de),:lang(it),:lang(fr)) .side-nav [data-nav-key] {
+        text-transform:none !important;
+        font-size:14px;
+        letter-spacing:normal !important;
+        line-height:1.2;
+        padding-inline:10px !important;
+        gap:9px !important;
+    }
 }
-
-
-.side-nav button[data-zm-nav="Receive" i]::before {
-    content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/receive.svg")
-                center / contain no-repeat;
+.side .side-nav, .side .side-btn, .side #sync-status { flex-shrink: 0; }
+.shell > .side { overflow-y: auto; scrollbar-width: thin; scrollbar-color:#534740 #161616; }
+.wallet-actions { flex-wrap: wrap; }
+[data-wallet-action] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }
-
-
-.side-nav button[data-zm-nav="History" i]::before {
+[data-wallet-action]::before {
     content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/history.svg")
-                center / contain no-repeat;
+    width: 17px;
+    height: 17px;
+    flex: none;
+    background: var(--wallet-action) center / contain no-repeat;
+    filter: invert(.9);
 }
+[data-wallet-action="receive"]::before { filter: none; }
+[data-wallet-action="rescan"] { --wallet-action: url("../assets/icons/refresh-action.svg"); }
+[data-wallet-action="lock"] { --wallet-action: url("../assets/icons/lock-action.svg"); }
+[data-wallet-action="send"] { --wallet-action: url("../assets/icons/send-action.svg"); }
+[data-wallet-action="receive"] { --wallet-action: url("../assets/icons/receive-action.svg"); }
 
-
-.side-nav button[data-zm-nav="Import" i]::before {
-    content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/key.svg")
-                center / contain no-repeat;
-}
-
-
-.side-nav button[data-zm-nav="Import key" i]::before {
-    content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/key.svg")
-                center / contain no-repeat;
-}
-
-
-.side-nav button[data-zm-nav="Settings" i]::before {
-    content: "";
-    width: 28px;
-    height: 28px;
-    flex-shrink: 0;
-    background: url("../assets/icons/settings.svg")
-                center / contain no-repeat;
+@media (max-width: 720px) {
+    .shell > .side { max-height: 48vh; }
+    .side-nav [data-nav-key]::before { width: 21px; height: 21px; }
+    .side-nav button[data-nav-key] { gap: 6px !important; padding: 0 6px !important; }
+    .wallet-actions button[data-wallet-action] { padding: 0 13px !important; gap: 6px; }
+    .side-btn[data-wallet-action] { gap: 5px; }
 }

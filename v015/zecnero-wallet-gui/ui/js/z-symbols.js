@@ -24,7 +24,8 @@
     const n = Number.isFinite(size) ? Math.max(1, Math.min(512, Math.round(size))) : 32;
     const small = n <= 42, fine = small ? 2.4 : 1.15, weight = small ? 4.2 : 2.15;
     const lang = root.ZecI18n?.locale?.() || document.documentElement.lang;
-    const title = names[level-1][lang.startsWith('zh') ? 1 : lang.startsWith('ko') ? 2 : 0];
+    const name = names[level-1];
+    const title = lang.startsWith('zh') ? name[1] : lang.startsWith('ko') ? name[2] : root.ZecI18n?.t?.(name[0]) || name[0];
     const svg = add(null, 'svg', {
       class: 'z-symbol z-level-' + level, viewBox:'0 0 96 96', width:n, height:n,
       role:'img', 'aria-label':title, focusable:'false', xmlns:'http://www.w3.org/2000/svg'
