@@ -250,6 +250,9 @@
       var tabOf = s === 'confirm' || s === 'sent' ? (fromImport ? 'import' : (toOverview ? 'overview' : 'send')) : s;
       var watch = !!(ov && ov.watchOnly), spend = !!ov && !watch;
       var tabs = [['overview', window.ZecI18n.t('Overview')], ['send', window.ZecI18n.t('Send')], ['receive', window.ZecI18n.t('Receive')], ['history', window.ZecI18n.t('History')], ['import', window.ZecI18n.t('Import key')], ['vault', window.ZecI18n.t('Keys & backup')], ['community', window.ZecI18n.t('Community')], ['settings', window.ZecI18n.t('Settings')]]
+        .flatMap(function (t) {
+          return t[0] === 'community' && window.ZMiningLink?.available ? [t, ['mining', window.ZMiningLink.title()]] : [t];
+        })
         .filter(function (t) {
           if (t[0] === 'send' || t[0] === 'import') return spend;
           if (t[0] === 'receive') return spend || (watch && (ov.hasUnified || ov.hasSapling));
@@ -270,13 +273,14 @@
                 }
                 wipeFields(); go('vault.html');
               } :
-              t[0] === 'community' ? async function () {
+              (t[0] === 'community' || t[0] === 'mining') ? async function () {
                 if (st.busy) return;
                 if (st.preview) {
                   self.setState({ busy: true });
                   try { await api('send_cancel', { id: st.preview.id }); }
                   catch (e) { self.setState({ busy: false, actErr: window.ZecI18n.display(e.message) }); return; }
                 }
+                if (t[0] === 'mining') return window.ZMiningLink.open();
                 go(window.CommunityUnread?.entry || 'community.html');
               } : function () { self.show(t[0]); }
           };

@@ -171,5 +171,5 @@
   function stop() {
     for (const job of [...active, ...pending]) job.cancel();
   }
-  window.ZMarkdownSandbox = Object.freeze({parse, stop});
+  window.ZMarkdownSandbox = Object.freeze({parse, stop, restrict});
 })();

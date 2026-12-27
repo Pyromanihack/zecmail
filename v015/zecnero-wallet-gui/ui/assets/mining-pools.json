@@ -1,0 +1,14 @@
+[
+  {"name":"Zecnero","kind":"nu1","scheme":"PPLNS","fee":"1%","min":"0.5","host":"stratum.zecnero.org","port":3333,"secure":3334,"solo":0,"soloTls":0,"soloMin":"0.5"},
+  {"name":"AriaPool","kind":"nu1","scheme":"PPLNS","fee":"1%","min":"0.1","host":"zmr.ariabrain.com","port":3394,"secure":0,"solo":3395,"soloTls":0,"soloMin":"0.1"},
+  {"name":"XtraPool","kind":"nu1","scheme":"PPLNS","fee":"1%","min":"0.1","host":"xtrapool.net","port":3339,"secure":23339,"solo":3340,"soloTls":23340,"soloMin":"1"},
+  {"name":"Rabid Pool","kind":"N1","scheme":"PPLNS","fee":"1%","min":"","host":"zmr.rabidmining.com","port":9033,"secure":0,"solo":9034,"soloTls":0,"soloMin":""},
+  {"name":"Suprnova","kind":"nu1","scheme":"PPLNS","fee":"1%","min":"0.1","host":"zmr.suprnova.cc","port":8394,"secure":0,"solo":0,"soloTls":0,"soloMin":"0.1"},
+  {"name":"RKStratum","kind":"N1","scheme":"SOLO","fee":"—","min":"","host":"zmr.stratum.rustykaspa.org","port":0,"secure":0,"solo":3340,"soloTls":0,"soloMin":""},
+  {"name":"rplant","kind":"nu1","scheme":"PROP","fee":"1%","min":"0.1","host":"stratum-eu.rplant.xyz","port":7135,"secure":17135,"solo":0,"soloTls":0,"soloMin":"0.1"},
+  {"name":"Himpool","kind":"nu1","scheme":"PROP","fee":"1%","min":"0.05","host":"eu.himpool.com","port":1561,"secure":0,"solo":0,"soloTls":0,"soloMin":"0.05"},
+  {"name":"JetskiPool","kind":"nu1","scheme":"PPLNS","fee":"1%","min":"1","host":"zecneroski.jetskipool.ai","port":7200,"secure":7201,"solo":0,"soloTls":0,"soloMin":"1"},
+  {"name":"zecnero.de","kind":"N1","scheme":"PPLNS","fee":"0%*","min":"0.001","host":"zecnero.de","port":3333,"secure":3334,"solo":0,"soloTls":0,"soloMin":"0.001"},
+  {"name":"HashHaven","kind":"N1","scheme":"SOLO","fee":"1%","min":"","host":"hashhaven.eu","port":0,"secure":0,"solo":6402,"soloTls":0,"soloMin":""},
+  {"name":"K1Pool","kind":"Kr","scheme":"PPLNS","fee":"1%","min":"0.5","host":"eu.zmr.k1pool.com","port":9033,"secure":9033,"solo":0,"soloTls":0,"soloMin":"0.5"}
+]

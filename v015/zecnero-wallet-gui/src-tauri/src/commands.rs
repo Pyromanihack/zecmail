@@ -44,6 +44,8 @@ pub(crate) mod android_documents;
 pub(crate) mod community;
 #[path = "vault.rs"]
 pub(crate) mod vault;
+#[path = "mining/mod.rs"]
+pub(crate) mod mining;
 
 /// Passphrases shorter than this are refused. The wallet file is only as
 /// safe as its passphrase once someone has a copy of it.
@@ -85,6 +87,8 @@ pub struct View {
 }
 
 pub struct App {
+    #[cfg(desktop)]
+    pub(crate) mining: Mutex<mining::Session>,
     pub(crate) full_node: crate::fullnode::Service,
     social: community::Session,
     config_dir: PathBuf,
@@ -134,6 +138,8 @@ impl App {
     fn with_wallet_dir(config_dir: PathBuf, wallet_dir: Option<PathBuf>) -> AppState {
         let settings = Settings::load(&config_dir);
         Arc::new(App {
+            #[cfg(desktop)]
+            mining: Default::default(),
             full_node: Default::default(),
             social: community::Session::default(),
             config_dir,
@@ -160,6 +166,10 @@ impl App {
     fn set_wallet(self: &Arc<Self>, w: Option<Wallet>) -> Result<(), String> {
         self.worker.stop();
         let mut guard = lock_for(&self.wallet, Duration::from_secs(60))?;
+        #[cfg(desktop)]
+        let mut mining_session = lock(&self.mining);
+        #[cfg(desktop)]
+        mining_session.close();
         self.mail_epoch.fetch_add(1, Ordering::SeqCst);
         self.reset_hpke_grant();
         self.social.clear();

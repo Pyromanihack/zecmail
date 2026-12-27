@@ -1,0 +1,55 @@
+.zc-tools,.zc-heading,.zc-footer,.zc-templates{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.zc-heading,.zc-footer{justify-content:space-between}
+.zc-card,.zc-dialog,.zc-dialog *{box-sizing:border-box}
+.zc-card,.zc-dialog{
+  --zc-line:#37383c;
+  background:#101113;color:#f6f6f8;
+  border:1px solid var(--zc-line);border-radius:12px;
+  overflow:hidden;min-width:0;
+  direction:ltr;text-align:left;white-space:normal;line-height:1.5;
+}
+.zc-card{margin:14px 0;max-width:100%;font-size:16px}
+.zc-heading{background:#1a1b1f;border-bottom:1px solid var(--zc-line);padding:7px 14px}
+.zc-caption{font:600 13px/1.45 system-ui,sans-serif;color:#d8d9de}
+.zc-card .zmath-display{font-size:1.42em;margin:0;padding:22px}
+.zc-card .zdraw-view{margin:0;border:0;border-radius:0}
+.zc-dialog{width:min(790px,95vw);max-width:95vw;max-height:92vh;overflow:auto;padding:24px;margin:auto;box-shadow:0 15px 85px #0009}
+.zc-dialog::backdrop{background:#000b}
+.zc-title{font-size:20px}
+.zc-status{flex:1;min-width:110px;color:#b7bac3}
+.zc-status.zc-warn,.zmd-bar .zc-note{color:#ffac77;font-size:13px}
+.zc-note:empty{display:none}
+.zc-templates,.zc-split{margin:16px 0}
+.zc-split{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--zc-line);border-radius:10px}
+.zc-split>div{min-width:0;padding:14px;display:flex;flex-direction:column;gap:9px}
+.zc-split>div+div{border-left:1px solid var(--zc-line)}
+.zc-split small{font-size:13px;color:#bdc0c8}
+.zc-result{display:grid;align-items:center;min-width:0;flex:1}
+.zc-result .zmath{font-size:1.36em}
+.zc-dialog textarea.zc-input{min-height:124px;width:100%;outline-offset:3px;background:#16171a;resize:vertical;
+  border:1px solid var(--zc-line);padding:10px;margin:0;border-radius:7px;color:#ffc480;font:15px/1.6 var(--mono,monospace)}
+.zc-dialog textarea.zc-input:focus{outline:1px solid #ff8036}
+.zc-dialog .zc-btn,.zc-heading .zc-btn,#compose-panel .zc-heading .zc-btn,
+.zmd-bar .zc-tools .zc-btn,#compose-panel .zmd-bar .zc-tools .zc-btn{
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  color:#ebebef;background:#1c1c20;border:1px solid #38393e;border-radius:7px;
+  box-shadow:none;min-height:32px;font-size:13px;font-weight:500;line-height:1.3;font-family:inherit;
+  padding:6px 11px;margin:0;width:auto;min-width:0;text-transform:none;letter-spacing:0
+}
+.zc-dialog .zc-btn,.zc-heading .zc-btn,.zmd-bar .zc-tools .zc-btn{font-size:13px}
+.zc-heading button.zc-btn,#compose-panel .zc-heading button.zc-btn{background:transparent;color:#b7bac1;border:0;padding:3px 4px;min-height:24px}
+.zmd-bar .zc-tools button.zc-btn,#compose-panel .zmd-bar .zc-tools button.zc-btn{border-color:#794326;color:#ffab6e;background:#291b14;font-weight:600}
+.zc-dialog .zc-btn.zc-primary{background:#ff7d2f;border-color:#ff7d2f;color:#211106;font-weight:700}
+.zc-dialog button.zc-btn:disabled{opacity:.5;cursor:default}
+button.zc-btn:hover:enabled{filter:brightness(1.24)}
+button.zc-btn:focus-visible{outline:2px solid #ff8641;outline-offset:2px}
+@media(max-width:650px){
+  .zc-dialog{padding:15px}
+  .zc-split{grid-template-columns:1fr}
+  .zc-split>div+div{border:0;border-top:1px solid var(--zc-line)}
+  .zc-split>div{padding:10px}
+  .zc-dialog textarea.zc-input{min-height:92px;font-size:16px}
+  .zc-card .zmath-display{padding:12px}
+  .zc-templates,.zc-split{margin:10px 0}
+  .zc-heading{padding:6px 10px}
+}

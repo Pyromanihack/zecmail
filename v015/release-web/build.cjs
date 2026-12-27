@@ -12,7 +12,8 @@ const sha=s=>"'sha256-"+crypto.createHash('sha256').update(s).digest('base64')+"
 const snapshot=input==='-'?null:clean(JSON.parse(read(input)));
 const source=JSON.stringify(snapshot).replaceAll('<','\\u003c');
 const css=read(ui('assets/fonts.css')).replaceAll(/url\("(fonts\/[\w-]+\.woff2)"\)/g,(_,f)=>'url("'+data(ui('assets/'+f),'font/woff2')+'")')+
-  [read(ui('css/z-chart.css')),read(ui('css/z-pixel.css')),read(from('viewer.css'))].join('\n');
+  ['z-chart','z-pixel','markdown','zmath','zdraw','zcards'].map(name=>read(ui('css/'+name+'.css')))
+    .concat(read(from('viewer.css'))).join('\n');
 // The viewer has no example chart or transaction preview feature. Preserve
 // the desktop projection and chart implementation without those entry points.
 const chart=read(ui('js/z-chart.js'))
@@ -39,14 +40,34 @@ const glue=read(path.join(pkg,'zecmail.js')),wasm=fs.readFileSync(path.join(pkg,
 if(!glue.includes('read_block')||!WebAssembly.validate(wasm))throw Error('A wasm-bindgen package with read_block is required');
 const engine=Buffer.from(glue+'\n;\n'+read(from('history-worker.js'))).toString('base64');
 const core=zlib.gzipSync(wasm,{level:9}).toString('base64');
-const script=[model,pixel,chart,read(from('public.cjs')),read(from('history.js')),read(from('pictures.js')),'const boardIcons='+marks+';',read(from('viewer.js'))].join('\n;\n');
-if(/<\/script|previewFee|sample\(\)|\bdemo\b|\.innerHTML\b|\.outerHTML\b|\.fetch\(|XMLHttpRequest|__TAURI__/i.test(script)
+const markdownWorker=read(ui('js/markdown-worker.js'));
+const script=[model,pixel,chart,read(from('public.cjs')),read(from('history.js')),read(from('pictures.js')),
+  read(ui('vendor/marked-source.js')),read(ui('vendor/katex-source.js')),markdownWorker,
+  read(ui('js/zmath.js')),read(ui('js/zdraw.js')),read(ui('js/zcards.js')),read(ui('js/markdown.js')),
+  'const boardIcons='+marks+';',read(from('viewer.js'))].join('\n;\n');
+// Only these exact deny-list declarations may mention the bridge and XHR.
+// Inspect all other code, including the rest of the worker, then hash the original bytes.
+let checkedWorker=markdownWorker;
+for(const declaration of [
+  `    for (const name of ['window','document','__TAURI__','__TAURI_INTERNALS__',
+                        '__TAURI_IPC__','ipc','Android']) {`,
+  `    for (const key of ['fetch','XMLHttpRequest','WebSocket','WebTransport','EventSource',
+        'Worker','SharedWorker','BroadcastChannel','importScripts','indexedDB','caches',
+        'WebSocketStream','RTCPeerConnection','FileSystemHandle','Notification']) {`
+]){
+  if(!checkedWorker.includes(declaration))throw Error('Unexpected Markdown worker deny list');
+  checkedWorker=checkedWorker.replace(declaration,'');
+}
+const checkedScript=script.replace(markdownWorker,()=>checkedWorker);
+if(/<\/script|previewFee|sample\(\)|\bdemo\b|\.innerHTML\b|\.outerHTML\b|\.fetch\(|XMLHttpRequest|__TAURI__/i.test(checkedScript)
   || /<\/style|@import|url\((?!"data:)/i.test(css) || !pixel.includes('load: value => replace(decode(value))'))
   throw Error('Unexpected source changes, check offline bundle');
 const csp=["default-src 'none'","script-src "+sha(script)+" 'wasm-unsafe-eval'","style-src "+sha(css),"img-src data: blob:","font-src data:",
   "connect-src http://127.0.0.1:8732 https://rpc.zecnero.org https://ipfs.filebase.io/ipfs/ https://gateway.pinata.cloud/ipfs/","worker-src blob:","base-uri 'none'","object-src 'none'","form-action 'none'"].join('; ');
 const logo=data(ui('assets/zecmail.svg'),'image/svg+xml');
-const license=[read(from('../zecnero-wallet-gui/LICENSE-MIT')),read(ui('assets/fonts/OFL.txt'))].join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;');
+const license=[read(from('../zecnero-wallet-gui/LICENSE-MIT')),read(ui('assets/fonts/OFL.txt')),
+  'Marked',read(ui('vendor/marked-LICENSE.md')),'KaTeX',read(ui('vendor/katex-LICENSE.md'))]
+  .join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;');
 const result=[
   '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
   '<meta http-equiv="Content-Security-Policy" content="'+csp+'">',

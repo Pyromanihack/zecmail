@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zecmail Masquerade · Mining</title>
+<link rel="icon" href="assets/zecmail.svg">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="css/mining.css">
+</head><body>
+<aside>
+  <div class="brand"><img src="assets/zecmail.svg" alt=""><div>Zecmail<small>Masquerade</small></div></div>
+  <nav>
+    <button data-page="wallet.html?view=assets"><img src="assets/icons/wallet.svg" alt=""><span data-i="Wallet"></span></button>
+    <button data-page="mail.html"><img src="assets/icons/inbox.svg" alt=""><span data-i="Inbox"></span></button>
+    <button data-page="mail.html?view=compose"><img src="assets/icons/compose.svg" alt=""><span data-i="Compose"></span></button>
+    <button data-page="mail.html?view=contacts"><img src="assets/icons/users.svg" alt=""><span data-i="Contacts"></span></button>
+    <hr>
+    <button data-page="community.html"><img src="assets/icons/network.svg" alt=""><span data-i="Community"></span></button>
+    <button id="home" aria-current="page"><img src="assets/icons/mining.svg" alt=""><span data-i="Mining"></span><b id="signal"></b></button>
+    <button data-page="settings.html?from=wallet"><img src="assets/icons/settings.svg" alt=""><span data-i="Settings"></span></button>
+  </nav>
+  <div class="end">
+    <select id="language" aria-label="Language"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="ko">한국어</option></select>
+    <button id="lock"><img src="assets/icons/lock.svg" alt=""><span data-i="Lock wallet"></span></button>
+  </div>
+</aside>
+<main>
+<header>
+  <div><div class="heading"><h1 data-i="Mining"></h1><b id="network">MAINNET</b></div><small class="sub">RandomX v2 <i>·</i> rx/zecnero2 <i>·</i> CPU</small></div>
+  <div class="right">
+    <div class="session"><small data-i="Worker"></small><strong id="workTitle">Node-01</strong></div>
+    <div class="session"><small data-i="Uptime"></small><strong id="uptime">00:00:00</strong></div>
+    <div class="run"><button class="primary" id="action" disabled></button><div class="status"><b></b><span id="phase"></span></div></div>
+  </div>
+</header>
+<div id="notice" role="alert" hidden></div>
+<div id="component" hidden><span id="componentText"></span><button id="install" data-i="Get engine"></button></div>
+<div id="demo" data-i="demo" hidden></div>
+<section class="metrics">
+  <div><small data-i="Hashrate"></small><strong id="rate">—</strong><canvas id="spark"></canvas></div>
+  <div><small data-i="Accepted"></small><strong id="accepted">—</strong><small id="ratio">—</small></div>
+  <div><small data-i="Rejected"></small><strong id="rejected">—</strong><small id="ping">—</small></div>
+  <div><small data-i="Jobs"></small><strong id="jobs">—</strong><small id="height">—</small></div>
+  <div><small data-i="CPU threads"></small><strong id="count">—</strong><small id="usage">—</small></div>
+</section>
+<div class="layout">
+<div class="stack">
+<section class="visual">
+  <div class="row"><h2 data-i="Mining process"></h2><small class="label" data-i="illustration"></small></div>
+  <canvas id="machine" aria-label="RandomX"></canvas>
+  <div class="stages"><span><i>01</i> <span data-i="RandomX VM"></span></span><span><i>02</i> <span data-i="Scratchpad"></span></span><span><i>03</i> <span data-i="Target check"></span></span></div>
+</section>
+<section id="settings">
+  <div class="row"><h2 data-i="Mining setup"></h2><button id="directory" class="gold" data-i="Pool directory"></button></div>
+  <fieldset id="controls" disabled>
+    <div class="options">
+      <div class="choice" id="modes"><button data-mode="pool" data-i="Pool"></button><button data-mode="solo" data-i="Solo"></button></div>
+      <div class="choice" id="tiers"><button data-tier="eco" data-i="Eco"></button><button data-tier="balanced" data-i="Balanced"></button><button data-tier="max" data-i="Max"></button></div>
+    </div>
+    <div class="row" id="bridgeRow" hidden><label class="check"><input id="bridge" type="checkbox"><span data-i="bridge"></span></label></div>
+    <div class="row form"><label class="host"><span data-i="Stratum endpoint"></span><input id="server" spellcheck="false" maxlength="260" placeholder="pool.example.org:3334" autocomplete="off"></label><label class="check" id="ssl"><input id="tls" type="checkbox" checked> TLS</label><label class="worker"><span data-i="Worker"></span><input id="worker" value="Node-01" maxlength="32" spellcheck="false" autocomplete="off"></label></div>
+    <div class="row payout"><label for="address" id="payoutTitle" data-i="Payout"></label><label class="check"><input type="checkbox" id="manual"><span data-i="Custom address"></span></label></div>
+    <div class="row"><select aria-label="Address type" id="kind"><option>nu1</option><option>N1</option></select><input id="address" autocomplete="off" maxlength="512" spellcheck="false" readonly></div>
+    <p id="poolInfo"></p>
+  </fieldset>
+</section>
+</div>
+<div class="stack side">
+<section class="node">
+  <h2 data-i="Network"></h2>
+  <div class="line"><small data-i="Wallet tip"></small><b id="tip">—</b></div>
+  <div class="line"><small data-i="Node peers"></small><b id="peers">—</b></div>
+  <div class="line"><small data-i="Mode"></small><b id="modeTitle">—</b></div>
+  <div class="line"><small data-i="Fee"></small><b id="fee">—</b></div>
+  <div class="line"><small data-i="Minimum payout"></small><b id="minimum">—</b></div>
+</section>
+<section class="log"><div class="row"><h2 data-i="Engine log"></h2><span class="lamp"></span></div><div id="events"></div></section>
+<section class="rewards"><h2 data-i="Block rewards"></h2><div id="rewards"></div><p data-i="rewardsHint"></p></section>
+</div>
+</div>
+<footer><span id="source">xmrig-zecnero</span><span data-i="privacy"></span></footer>
+</main>
+<dialog id="dialog"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div>
+<div id="content"></div>
+<div id="reviewButtons" hidden><label class="check"><input type="checkbox" id="consent"><span id="agree"></span></label><button class="primary" id="confirm" disabled></button></div>
+</dialog>
+<script src="js/api.js"></script>
+<script src="js/mining-visual.js"></script>
+<script src="js/mining.js"></script>
+</body></html>

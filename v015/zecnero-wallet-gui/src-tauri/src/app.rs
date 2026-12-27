@@ -52,6 +52,8 @@ pub fn run() -> tauri::Result<()> {
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "main" {
                 if let Some(app) = window.try_state::<commands::AppState>() {
+                    #[cfg(desktop)]
+                    commands::mining::shutdown(&app);
                     app.stop_ipfs();
                     app.full_node.shutdown();
                 }
@@ -59,6 +61,7 @@ pub fn run() -> tauri::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_state,
+            commands::mining::mining,
             commands::community::community,
             commands::community::zmail::z_mail_proof,
             commands::mail_blocklist,

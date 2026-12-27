@@ -1,0 +1,4 @@
+#mining-status{position:fixed;bottom:14px;right:16px;display:flex;align-items:center;z-index:5000;background:#261b10;color:#ffc06d;border-radius:12px;border:1px solid #915521;box-shadow:0 5px 24px #0009;padding:3px}
+#mining-status button{cursor:pointer;color:inherit;line-height:1.4;min-height:0;background:transparent;border:0;padding:6px 11px;font:600 13px system-ui}
+#mining-status button:hover{background:#593516}
+#mining-status button+button{border-left:1px solid #875c34;color:#ffe4c5}

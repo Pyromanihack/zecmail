@@ -147,6 +147,15 @@
 
     show('inbox-open');
     $('community-open').onclick = () => go(window.CommunityUnread?.entry || 'community.html');
+    if(window.ZMiningLink?.available) {
+        const entry = document.createElement('button');
+        entry.id = 'mining-open';
+        const pick = document.createElement('img');
+        pick.className = 'nav-icon'; pick.src = 'assets/icons/mining.svg'; pick.alt = '';
+        entry.append(pick,' ',window.ZMiningLink.title());
+        entry.onclick = window.ZMiningLink.open;
+        $('community-open').after(entry);
+    }
     const requested = new URLSearchParams(location.search).get('view');
     if (requested === 'contacts') $('contacts-open').click();
     if (requested === 'compose') {

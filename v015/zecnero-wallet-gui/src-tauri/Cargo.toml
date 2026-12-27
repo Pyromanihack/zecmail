@@ -43,6 +43,7 @@ ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 url = "2"
 argon2 = "0.5"
 fs2 = "0.4"
+flate2 = "1"
 chacha20poly1305 = "0.10"
 ring = "=0.17.14"
 hex = "=0.4.3"

@@ -462,6 +462,7 @@
       ['Compose', 'compose', () => go('mail.html?view=compose')],
       ['Contacts', 'users', () => go('mail.html?view=contacts')],
       ['Community', 'network', openFeed, 'feed'],
+      ...(window.ZMiningLink?.available ? [[window.ZMiningLink.title(), 'mining', window.ZMiningLink.open, 'mining']] : []),
       ['Notifications', 'bell', () => navigate({ kind: 'notifications' }, true), 'notifications'],
       ['Profile', 'identity', () => navigate({ kind: 'profile', key: state.me }, true), 'profile'],
       ['Bookmarks', 'save', () => navigate({ kind: 'saved' }, true), 'saved'],
@@ -473,6 +474,7 @@
     $('nav').replaceChildren(...items.map(([label, image, fn, key]) => {
       const item = button(t(label), fn, '', image);
       if(key==='feed') item.id='community-open';
+      if(key==='mining') item.id='mining-open';
       if(key==='zid') item.id='zid-open';
       if(key==='promotions') item.id='promotions-open';
       if(key==='treasury') item.id='treasury-open';
@@ -717,7 +719,8 @@
     });
     panel.append(field, upload.list, el('div', 'row controls', upload.line, count, send),
       el('small', 'muted', t('Public · Drop or paste up to 9 images')));
-    ZMarkdown.editor(field, {private:false, trim:true, onImage:cid => zoom(cid)});
+    ZMarkdown.editor(field, {private:false, trim:true, onImage:cid => zoom(cid),
+      bodyLimit:() => 4000 - (picker ? bytes(CommunityModel.encodeBoard(picker.value, '')) : 0)});
     return panel;
   }
   function compose(kind, post) {

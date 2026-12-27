@@ -267,5 +267,53 @@ const wire = 'ZMD1\n' + [
     assert.equal(await page.evaluate(() => ops.some(x => ['upload','chain_confirm'].includes(x.req.op))),false);
     assert.deepEqual(errors,[]);
     console.log('PASS • Board and reply format, exact signed byte/fragments/fee display, no broadcast or external requests');
+
+    // Re-use only synthetic accounts and the real compose/review UI. Neither
+    // a valid preview nor a second click on a canvas should approve anything.
+    const orbit = require('node:fs').readFileSync(resolve(__dirname,'fixtures/orbit.zmd'),'utf8').replace(/\r\n/g,'\n');
+    const caption = orbit.slice(orbit.indexOf('ZMD1\n'));
+    const raw = caption.slice(5);
+    await page.goto(file('community'));
+    await page.setViewportSize({width:1340,height:940});
+    const post = page.locator('#composer .editor');
+    await post.locator('textarea').fill(raw);
+    await post.locator('.zmd-modes button:last-child').click();
+    await post.locator('.zmath math mfrac').waitFor();
+    await post.locator('.zdraw-view canvas').waitFor();
+    await post.locator('.zc-card[data-kind=zdraw] .zc-edit').click();
+    await page.locator('.zdraw-editor [data-action=save]').click();
+    await post.locator('.zdraw-view canvas').waitFor();
+    assert.equal(await post.locator('textarea').inputValue(),raw);
+    await post.locator('.controls > button.primary').click();
+    await page.locator('dialog:has(.chain-content)').waitFor();
+    const tx=await page.evaluate(()=>ops.find(x=>x.req.op==='chain_preview').req);
+    assert.equal(tx.text,orbit);
+    assert.deepEqual(tx.media,[]);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>ops.some(x=>['upload','load','chain_confirm'].includes(x.req.op))),false);
+    await post.locator('textarea').fill('a'.repeat(3900));
+    await post.locator('.zc-draw').click();
+    await page.locator('.zdraw-editor [data-action=example]').click();
+    assert.equal(await page.locator('.zdraw-editor [data-action=save]').isDisabled(),true);
+    await page.keyboard.press('Escape');
+    await page.goto(file('mail'));
+    await page.click('#compose');
+    await page.fill('#mail-to','recipient');
+    await page.fill('#mail-subject','Orbit');
+    await page.fill('#mail-body',raw);
+    await page.click('#compose-panel .zmd-modes button:last-child');
+    await page.waitForSelector('#compose-panel .zdraw-view canvas');
+    await page.waitForSelector('#compose-panel .zmath math mfrac');
+    await page.click('#mail-fee-preview');
+    await page.waitForFunction(()=>ops.some(x=>x.cmd==='mail_fee_probe'));
+    assert.equal(await page.evaluate(()=>ops.find(x=>x.cmd==='mail_fee_probe').req.body),caption);
+    assert.equal(await page.evaluate(()=>ops.some(x=>x.cmd==='mail_send_confirm'||x.req.op==='private_upload')),false);
+    await page.click('#compose-panel .zc-draw');
+    await page.waitForSelector('.zdraw-editor');
+    await page.evaluate(()=>dispatchEvent(new Event('zecmail-session-unavailable')));
+    await page.waitForSelector('.zdraw-editor',{state:'detached'});
+    assert.equal(await page.locator('#mail-body').inputValue(),'');
+    assert.deepEqual(errors,[]);
+    console.log('PASS • Offline vectors and math in native post and mail fee inputs, lock cleanup, no IPFS or broadcast');
   } finally { await browser.close(); }
 })().catch(e => {console.error(e);process.exitCode=1;});

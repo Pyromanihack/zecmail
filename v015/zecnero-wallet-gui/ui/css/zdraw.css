@@ -1,0 +1,265 @@
+/* Isolate canvas controls from both the mail and Community button styles. */
+.zdraw-view, .zd-dialog, .zd-dialog *, .zdraw-view * { box-sizing: border-box; }
+.zdraw-view, .zd-dialog {
+  --zd-edge: #35373d;
+  --zd-accent: #ff852e;
+  --zd-dots: radial-gradient(circle, #33343a 0.85px, transparent 1px);
+  color: #f2f3f6;
+  color-scheme: dark;
+  font: 14px/1.45 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  white-space: normal;
+}
+.zdraw-view {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin-block: 12px;
+  border: 1px solid var(--zd-edge);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.zdraw-view .zdraw-board, .zd-dialog .zdraw-board {
+  display: block;
+  margin: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 12/5;
+  flex: none;
+  background: var(--zd-dots) center/15px 15px #0c0d11;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zdraw-view button.zd-btn, .zd-dialog button.zd-btn {
+  display: inline-flex;
+  flex: none;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 10px;
+  min-width: 35px;
+  min-height: 35px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: #d9dce2;
+  font: 500 14px/1.2 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color .12s, border-color .12s;
+  touch-action: manipulation;
+}
+.zd-dialog button:has(> svg:only-child):not([data-action=save],[data-action=example]),
+.zdraw-view button.zd-btn { padding: 0; }
+.zd-dialog svg, .zdraw-view button.zd-btn svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.zd-dialog button.zd-btn:disabled { opacity: .37; cursor: default; }
+.zd-dialog button.zd-btn:not(:disabled):hover,
+.zdraw-view button.zd-btn:hover { color: #fff; background-color: #2d2e33; }
+.zd-dialog button.zd-btn:focus-visible, .zdraw-view button.zd-btn:focus-visible,
+.zd-dialog .zd-field:focus-visible { outline: 2px solid #ffb07a; outline-offset: 1px; }
+.zd-dialog button.zd-btn[aria-pressed=true] {
+  color: var(--zd-accent);
+  background: #3b2518;
+  border-color: #d86a29;
+}
+.zdraw-view button.zd-btn[data-action=expand],
+.zdraw-full button.zd-btn[data-action=close] {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  min-width: 32px;
+  min-height: 32px;
+  background-color: #17181ce6;
+  border-color: var(--zd-edge);
+}
+.zdraw-view button.zd-btn[data-action=expand]:hover,
+.zdraw-full button.zd-btn[data-action=close]:hover { color: var(--zd-accent); }
+dialog.zd-dialog {
+  padding: 0;
+  margin: auto;
+  width: min(1100px, 96vw, max(700px, (100dvh - 270px) * 2.4));
+  max-width: 100vw;
+  max-height: 98vh;
+  max-height: 98dvh;
+  background: #101113;
+  border: 1px solid #44454a;
+  border-radius: 14px;
+  box-shadow: 0 30px 100px #0009;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.zd-dialog::backdrop { background: #030408cb; }
+.zd-dialog [hidden] { display: none !important; }
+.zd-head, .zd-foot, .zd-tools, .zd-actions, .zd-title, .zd-cluster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zd-head, .zd-foot { padding: 13px 18px; gap: 10px; }
+.zd-title {
+  margin-right: auto;
+  font-size: 17px;
+  letter-spacing: -.25px;
+  font-weight: 600;
+  gap: 10px;
+}
+.zd-title svg { color: var(--zd-accent); }
+.zd-cluster, .zd-tools:not(.zd-options) {
+  width: fit-content;
+  background-color: #191a1e;
+  padding: 3px;
+  border: 1px solid var(--zd-edge);
+  border-radius: 10px;
+  gap: 2px;
+}
+.zd-dialog button.zd-btn[data-action=example] { color: #ff9e60; }
+.zd-dialog .zd-history button { min-height: 30px; }
+.zd-dialog .zd-tools:not(.zd-options) {
+  margin: 0 auto 12px;
+  max-width: 100%;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px;
+}
+.zd-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  overflow: auto;
+  max-width: 100%;
+  max-height: min(458px, max(292px, 100vh - 270px));
+  max-height: min(458px, max(292px, 100dvh - 270px));
+  scrollbar-width: thin;
+  scrollbar-color: #484a50 #141519;
+  overscroll-behavior: contain;
+  background-color: #090a0c;
+  border-block: 1px solid #2e3035;
+}
+.zd-stage .zdraw-board[data-zoom="2"] { width: 200%; }
+.zd-stage .zdraw-board[data-zoom="3"] { width: 300%; }
+.zd-stage .zdraw-board[data-zoom="4"] { width: 400%; }
+.zdraw-editor .zdraw-board { cursor: crosshair; touch-action: none; }
+.zdraw-editor .zdraw-board[data-tool=select] { cursor: grab; }
+.zdraw-editor .zdraw-board[data-tool=select]:active { cursor: grabbing; }
+.zdraw-editor .zdraw-board[data-tool=text] { cursor: text; }
+.zd-hint {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 90%;
+  transform: translate(-50%,-50%);
+  text-align: center;
+  font-size: 15px;
+  pointer-events: none;
+  color: #93969f;
+  user-select: none;
+}
+.zd-options { padding: 12px 18px; gap: 5px; flex-wrap: wrap; }
+.zd-dialog .zd-swatches { padding: 4px 6px; margin-right: 6px; }
+.zd-dialog button.zd-btn[data-action=ink] {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+.zd-swatch { display: block; width: 19px; height: 19px; border-radius: 50%; }
+.zd-dialog [data-color="0"] .zd-swatch { background-color: #f4f5f7; }
+.zd-dialog [data-color="1"] .zd-swatch { background-color: #ff851c; }
+.zd-dialog [data-color="2"] .zd-swatch { background-color: #ffda34; }
+.zd-dialog [data-color="3"] .zd-swatch { background-color: #3de3bf; }
+.zd-dialog [data-color="4"] .zd-swatch { background-color: #41a4ff; }
+.zd-dialog [data-color="5"] .zd-swatch { background-color: #b794ff; }
+.zd-dialog [data-color="6"] .zd-swatch { background-color: #ff6f89; }
+.zd-dialog [data-color="7"] .zd-swatch { background-color: #969fac; }
+.zd-dialog button.zd-btn[data-action=ink][aria-pressed=true] {
+  background: #08090b;
+  border-color: #eee;
+}
+.zd-dialog button[data-action=clear] { margin-left: auto; color: #adb0b8; }
+.zd-foot { border-top: 1px solid #292b31; flex-wrap: wrap; }
+.zd-dialog .zd-zoom { flex: none; }
+.zd-dialog .zd-zoom button.zd-btn { min-height: 29px; min-width: 28px; }
+.zd-dialog .zd-zoom svg { width: 15px; }
+.zd-dialog button.zd-btn[data-action=fit], .zd-bytes {
+  color: #bfc2ca;
+  font: 12px/1.35 "JetBrains Mono",monospace;
+  white-space: nowrap;
+  padding-inline: 4px;
+}
+.zd-bytes { margin-left: auto; }
+.zd-error, .zd-over { color: #ff9a93; }
+.zd-error { font-size: 13px; flex: 1; min-width: 120px; }
+.zd-error:empty { display: none; }
+.zd-dialog button.zd-btn[data-action=cancel] { border-color: var(--zd-edge); padding-inline: 16px; }
+.zd-dialog button.zd-btn:is([data-action=save],[data-action=apply]) {
+  color: #210f05;
+  background: #ff7524;
+  border-color: #ff914f;
+  font-weight: 650;
+  padding-inline: 18px;
+}
+.zd-dialog button.zd-btn:is([data-action=save],[data-action=apply]):not(:disabled):hover {
+  color: #1b0b03;
+  background: #ff965a;
+}
+dialog.zd-label { padding: 18px; width: min(440px,92vw); }
+.zd-label input.zd-field {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  padding: 11px;
+  border: 1px solid #41434a;
+  border-radius: 8px;
+  color: #fff;
+  background: #18191e;
+  font: inherit;
+  font-size: 16px;
+}
+.zd-actions { margin-top: 16px; justify-content: flex-end; }
+dialog.zdraw-full {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  background: #08090b;
+}
+.zdraw-full .zd-stage { height: 100%; max-height: none; border: 0; }
+.zdraw-full .zd-zoom { position: absolute; bottom: 12px; left: 12px; }
+@media (max-width: 630px) {
+  dialog.zdraw-editor { width: 100vw; border-radius: 10px; }
+  .zd-title { font-size: 15px; }
+  .zd-head, .zd-foot, .zd-options { padding: 10px 8px; gap: 4px; }
+  .zd-head .zd-title svg, .zd-head [data-action=example] svg { display: none; }
+  .zd-dialog button.zd-btn[data-action=example] { padding-inline: 4px; font-size: 13px; }
+  .zd-dialog .zd-tools:not(.zd-options) { gap: 1px; padding: 3px; margin-bottom: 9px; }
+  .zd-dialog .zd-tools [data-tool] { min-width: min(10.4vw,42px); min-height: 40px; }
+  .zd-dialog .zd-options { justify-content: center; }
+  .zd-dialog .zd-swatches {
+    width: 100%;
+    justify-content: space-evenly;
+    margin: 0 0 3px;
+  }
+  .zd-dialog .zd-swatches button.zd-btn[data-action=ink] { min-width: 33px; min-height: 33px; }
+  .zd-foot { justify-content: space-between; }
+  .zd-foot .zd-error { order: -1; flex: 0 0 100%; }
+  .zd-foot .zd-bytes { font-size: 11px; padding: 0; }
+  .zd-foot button.zd-btn:is([data-action=save],[data-action=cancel]) { padding-inline: 9px; }
+  .zd-foot [data-action=save] svg { display: none; }
+  .zd-dialog .zd-zoom button.zd-btn { min-width: 24px; }
+}
+@media (max-height: 470px) {
+  .zd-head, .zd-foot, .zd-options { padding-block: 4px; }
+  .zd-dialog .zd-tools:not(.zd-options) { margin-bottom: 4px; }
+  .zdraw-editor .zd-stage { max-height: max(150px, 100dvh - 204px); }
+}

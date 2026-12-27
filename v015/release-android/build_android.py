@@ -28,13 +28,17 @@ NAME = f"Zecmail-Masquerade-{VERSION}-Android-arm64-unsigned"
 NDK = "28.2.13676358"
 RUST_TARGET = "aarch64-linux-android"
 BT = "35.0.0"
+CARD_MODULES = ("zmath", "zdraw", "zcards")
+CARD_ASSETS = ("vendor/katex-source.js", *(f"css/{module}.css" for module in CARD_MODULES))
 UI = {
     "index.html": (),
     "wallet.html": ("wallet", "link-safety", "z-common"),
     "restore.html": ("restore",),
     "vault.html": ("vault",),
-    "community.html": ("markdown-worker", "markdown", "markdown-preference", "link-safety", "z-common", "z-market", "promotions", "community"),
-    "mail.html": ("markdown-worker", "markdown", "markdown-preference", "link-safety", "z-common", "private-attachments", "mail-privacy"),
+    "community.html": ("markdown-worker", "markdown", "markdown-preference", *CARD_MODULES,
+                       "link-safety", "z-common", "z-market", "promotions", "community"),
+    "mail.html": ("markdown-worker", "markdown", "markdown-preference", *CARD_MODULES,
+                  "link-safety", "z-common", "private-attachments", "mail-privacy"),
 }
 STORAGE_PERMISSIONS = {"android.permission." + item for item in
                        ("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE")}
@@ -108,11 +112,18 @@ def check_features(gui, tauri, wallet):
         for script in scripts:
             path = f"js/{script}.js"
             defer = " defer" if script == "markdown-preference" else ""
-            require(f'<script{defer} src="{path}">' in html and (gui / "ui" / path).stat().st_size,
+            asset = gui / "ui" / path
+            require(f'<script{defer} src="{path}">' in html and asset.is_file() and asset.stat().st_size,
                     f"missing {path} in {page}")
         if "markdown" in scripts:
             require('<script src="vendor/marked-source.js">' in html and
                     (gui / "ui/vendor/marked-source.js").stat().st_size, "Missing packaged parser")
+            for path in CARD_ASSETS:
+                tag = (f'<link rel="stylesheet" href="{path}">' if path.endswith(".css")
+                       else f'<script src="{path}">')
+                asset = gui / "ui" / path
+                require(tag in html and asset.is_file() and asset.stat().st_size,
+                        f"missing {path} in {page}")
     require(digest(tauri / "src/community/official_treasury.txt") ==
             "267bbf33eb23c9cd8721ed5c8920cae5016e8fff30446be3a673a6f503fd27f0",
             "Unexpected official ZecMail mainnet receiver")
@@ -289,6 +300,8 @@ def inspect_apk(apk, tools, receiver):
                     require(page.encode("ascii") in data, "missing embedded page: " + page)
                     for script in scripts:
                         require(f"js/{script}.js".encode("ascii") in data, "missing embedded UI: " + script)
+                for path in CARD_ASSETS:
+                    require(path.encode("ascii") in data, "missing embedded UI: " + path)
                 require(b"setWebContentsDebuggingEnabled" not in data, "WebView debugging detected")
     return next(line for line in badging.splitlines() if line.startswith("package:"))
 

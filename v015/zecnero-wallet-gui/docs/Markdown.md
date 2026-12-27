@@ -15,6 +15,8 @@ viewers or the community's ordinary gallery setting.
 
 ## Signed message bodies
 
+See [Canvas](Canvas.md) for offline LaTeX formulas and compact vector drawings in Markdown posts and mail.
+
 | Format | Signed UTF-8 prefix | Content |
 | --- | --- | --- |
 | Plain | None | Original body |

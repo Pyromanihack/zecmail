@@ -122,6 +122,10 @@ h1{font-size:23px;line-height:1.35;letter-spacing:.01em}
 .copy{margin:13px 0 16px;color:#e2e2e7;line-height:1.7}
 .message,.quoted{white-space:pre-wrap}
 .post:not(.full) .message,.post:not(.full) .quoted{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+.post:not(.full) :is(.message,.quoted):has(>.zmd-content){display:block;max-height:min(65vh,36rem)}
+.post:not(.full) .zmd-source{display:none}
+.post:not(.full) .zc-copy{position:relative;z-index:1}
+.post:not(.full) .zdraw-view button{z-index:1}
 .quoted{border-left:2px solid #58412d;padding:8px 12px;color:#adacb2;background:#19191b;margin-top:10px}
 .post-footer,.stats{color:#a1a3ac;flex-wrap:wrap}
 .post-footer time{font-size:11px}

@@ -424,6 +424,24 @@ mod tests {
     }
 
     #[test]
+    fn canvas_post_signed_memos_round_trip_without_media() {
+        // Real UTF-8 body from the standalone composer, with a 31-object ZD1 drawing.
+        let source = include_str!("../../../tools/fixtures/orbit.zmd").replace("\r\n", "\n");
+        assert_eq!(source.len(), 849);
+        let event = post(&source);
+        assert!(event.media.is_empty());
+        let mut pieces = outputs(&event);
+        assert!(pieces.len() > 1);
+        assert!(pieces.iter().all(|part| part.1.len() <= 512));
+        eprintln!("Canvas: {} signed memo parts, {} bytes of text", pieces.len(), source.len());
+        pieces.reverse();
+        assert_eq!(read(pieces.clone()), Some(event));
+        assert!(read(pieces[1..].to_vec()).is_none());
+        pieces[0].1[25] ^= 1;
+        assert!(read(pieces).is_none());
+    }
+
+    #[test]
     fn all_event_kinds_fit_and_reassemble() {
         let simple = post("你好 🌍\n한글: ZSOCIAL1:");
         let one = outputs(&simple);

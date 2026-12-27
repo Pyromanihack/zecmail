@@ -2,6 +2,14 @@
    display verified public IPFS blocks. No private accounts or credentials. */
 (function() {
   'use strict';
+  // The embedded reader has an opaque origin and cannot read localStorage.
+  // A standalone reader still honors an explicit plain-text preference.
+  window.ZMarkdownPreference=Object.freeze({
+    plain(){
+      try{return localStorage.getItem('zecmail.markdown.plain.v1')==='1';}
+      catch{return false;}
+    }
+  });
   const $=id=>document.getElementById(id), app=$('app'), detail=$('detail');
   const el=(tag,cls,...children)=>{
     const item=document.createElement(tag);
@@ -283,16 +291,21 @@
     if(art)who.append(el('span','dim',tr('快照','Snapshot')));
     return el('div','person',face,el('div','identity',who,el('code','dim',short(key))));
   }
+  // Only ZMD1 opts in. No link adapter or image loader is supplied.
+  function postText(p) {
+    return ZMarkdown.formatted(p.text)?ZMarkdown.render(p.text,{private:false}):p.text;
+  }
   function postBody(p) {
     const box=el('div','copy');
-    if(p.text) {const msg=el('p','message',p.text);msg.dir='auto';box.append(msg);}
+    if(p.text) {const msg=el('div','message',postText(p));msg.dir='auto';box.append(msg);}
     if(p.attachments){
       if(allowPictures()&&p.media?.[0]?.cid)box.append(pictures.make(p));
       else box.append(el('span','dim',tr('未加载外部附件','External attachments not loaded')+' · '+p.attachments));
     }
     if(p.kind==='repost') {
       const original=model.posts.get(p.target);
-      box.append(el('div','quoted',original?owner(original.author)+' · '+original.text:tr('转发的原帖不在快照中','Original post unavailable')));
+      box.append(original?el('div','quoted',owner(original.author)+' · ',postText(original)):
+        el('div','quoted',tr('转发的原帖不在快照中','Original post unavailable')));
     }
     return box;
   }

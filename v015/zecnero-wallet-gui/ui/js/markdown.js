@@ -111,7 +111,7 @@
     'strong','em','del','ul','li','thead','tbody','tr','td','th','code']);
   function materialize(data, options, source) {
     if (typeof data !== 'string' || data.length > 65536) throw RangeError();
-    let budget = 1200, characters = 16384;
+    let budget = 1200, characters = 16384, diagrams = 0, formulas = 0;
     function spend(amount = 1) {
       if ((budget -= amount) < 0) throw RangeError();
     }
@@ -139,7 +139,13 @@
         } else if ((kind === 'br' || kind === 'hr') && item.length === 1) {
           parent.append(el(kind));
         } else if (kind === 'codeblock' && item.length === 3) {
-          parent.append(code({text:value(body), lang:value(arg)}, spend));
+          const text = value(body), lang = value(arg);
+          // An annotation is only a hint. Never execute fenced input or
+          // replace its signed source if rendering fails or is unavailable.
+          const type = lang === 'math' || lang === 'latex' ? 'math' : lang === 'zdraw' ? 'zdraw' : '';
+          const withinLimit = type === 'math' ? ++formulas <= 8 : type === 'zdraw' && ++diagrams <= 3;
+          const card = withinLimit && window.ZCards?.render(type, text, options);
+          parent.append(card || code({text, lang}, spend));
         } else if (kind === 'text' && item.length === 2) {
           const text = value(body);
           if (!options.tag) parent.append(text);
@@ -285,7 +291,7 @@
         if (suspended || !preview.isConnected) return;
         const wire = encode(field, options);
         preview.replaceChildren(wire.trim()
-          ? render(wire, {...options, preview:true}) : el('span', 'zmd-muted', tr('empty')));
+          ? render(wire, {...options, preview:true, editCard:cardEditor?.edit}) : el('span', 'zmd-muted', tr('empty')));
       }, 85);
     }
     function select(mode) {
@@ -300,6 +306,15 @@
         field.dispatchEvent(new Event('input', {bubbles:true}));
       } else refresh();
     }
+    const cardEditor = window.ZCards?.attach?.(bar, field, {
+      activate:() => select('live'),
+      size:raw => {
+        const body = MD + (options.trim ? raw.trim() : raw);
+        const wire = state.attachment ? state.attachment.wrap(body) : body;
+        return wire ? bytes.encode(wire).length : Infinity;
+      },
+      limit:options.bodyLimit || (() => options.private ? 4096 : 4000)
+    });
     field.before(bar);
     field.after(preview);
     if (options.private && (options.mail || options.group)) {
@@ -314,6 +329,8 @@
   }
   function stop() {
     closeDialogs();
+    window.ZCards?.close();
+    window.ZMath?.stop?.();
     window.ZMarkdownSandbox?.stop();
   }
   window.addEventListener('zecmail-markdown-preference', () => {
