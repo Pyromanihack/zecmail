@@ -21,7 +21,7 @@ def build_deb(gui, config, binary, stage, prefix):
     # identifier for the Masquerade profile shared with its previous alphas.
     slug = "zecmail-masquerade"
     name = config["productName"]
-    version = config["version"] + "-1"
+    version = config["version"] + "-2"
     maintainer = os.environ.get("DEB_MAINTAINER", "Zecmail Masquerade build <builder@localhost.invalid>")
     if not maintainer or not maintainer.isprintable():
         raise SystemExit("Invalid DEB_MAINTAINER")

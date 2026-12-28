@@ -21,7 +21,7 @@ APP = "app.zecmail.masquerade.mobile"
 # The backup picker has its own Kotlin package, independent of the launcher.
 PICKER = "app.zecmail.masquerade"
 VERSION = "0.1.5"
-CODE = 30015
+CODE = 30016
 LABEL = "Zecmail Masquerade"
 WALLET = "0.4.4"
 NAME = f"Zecmail-Masquerade-{VERSION}-Android-arm64-unsigned"

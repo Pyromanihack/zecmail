@@ -4,7 +4,7 @@
 | --- | --- |
 | 启动器名称 | Zecmail Masquerade |
 | 应用标识 | `app.zecmail.masquerade.mobile` |
-| 版本与版本码 | `0.1.5` · `30015` |
+| 版本与版本码 | `0.1.5` · `30016` |
 | 钱包内核 | Zecnero 0.4.4，含 ZecMail 钱包与锁单保护改动 |
 | 系统与处理器 | Android 7.0（API 24）及以上，ARM64，目标 API 36 |
 | 输出文件 | `Zecmail-Masquerade-0.1.5-Android-arm64.apk` |
