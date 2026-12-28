@@ -161,8 +161,29 @@ jobs:
           cargo test --release --locked --target "$TARGET" --manifest-path zecnero-wallet/Cargo.toml --lib -- --test-threads=2
           cargo test --release --locked --target "$TARGET" --manifest-path zecnero-wallet-gui/src-tauri/Cargo.toml --features embedded-node,bundled-kubo --bin zecnero-wallet-gui -- --test-threads=2
           cargo test --release --locked --target "$TARGET" --manifest-path zecnero-wallet-gui/src-tauri/Cargo.toml --features embedded-node,bundled-kubo --test orchard_treasury
-          cargo test --release --locked --target "$TARGET" --manifest-path zecnero-wallet-gui/src-tauri/Cargo.toml --features embedded-node,bundled-kubo --bin zecnero-wallet-gui -- managed_full_node_roundtrip managed_ipfs_roundtrip image_sharing_ipc --ignored --test-threads=1 | tee "$RUNNER_TEMP/isolated.log"
-          grep -Fq '3 passed; 0 failed' "$RUNNER_TEMP/isolated.log"
+          isolated=(cargo test --release --locked --target "$TARGET" --manifest-path zecnero-wallet-gui/src-tauri/Cargo.toml --features embedded-node,bundled-kubo --bin zecnero-wallet-gui -- --ignored --test-threads=1)
+          "${isolated[@]}" managed_ipfs_roundtrip image_sharing_ipc | tee "$RUNNER_TEMP/images.log"
+          grep -Fq '2 passed; 0 failed' "$RUNNER_TEMP/images.log"
+          # Regtest requires both fixed loopback ports. They overlap the Linux
+          # ephemeral port range. Let earlier connections expire without changing
+          # system settings, interrupting services or retrying a failed assertion.
+          python3 -I -B - <<'PY'
+          import errno, socket, time
+          deadline = time.monotonic() + 120
+          while True:
+              try:
+                  with socket.socket() as rpc, socket.socket() as p2p:
+                      rpc.bind(("127.0.0.1", 39732))
+                      p2p.bind(("127.0.0.1", 39733))
+                  break
+              except OSError as exc:
+                  if exc.errno != errno.EADDRINUSE or time.monotonic() >= deadline:
+                      raise
+                  print("Waiting for both loopback regtest ports to become free", flush=True)
+                  time.sleep(2)
+          PY
+          "${isolated[@]}" managed_full_node_roundtrip | tee "$RUNNER_TEMP/regtest.log"
+          grep -Fq '1 passed; 0 failed' "$RUNNER_TEMP/regtest.log"
       - name: Package and verify the standard desktop app
         if: runner.os != 'Windows'
         run: |
