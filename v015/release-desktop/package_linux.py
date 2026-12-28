@@ -68,7 +68,7 @@ def build_deb(gui, config, binary, stage, prefix):
     (control / "control").write_text(
         f"Package: {slug}\nVersion: {version}\nArchitecture: amd64\n"
         f"Section: net\nPriority: optional\nMaintainer: {maintainer}\n"
-        f"Installed-Size: {size}\nDepends: {deps}, ca-certificates\n"
+        f"Installed-Size: {size}\nDepends: {deps}, ca-certificates, xz-utils\n"
         f"Description: {name} desktop wallet and community\n"
         " Private mail, community reading and Z identities.\n", encoding="utf-8")
     for directory, _, names in os.walk(package):

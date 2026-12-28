@@ -178,7 +178,8 @@ function setup() {
       await $('#group textarea').fill('文'.repeat(647));
       await choose('#group');
       assert.equal(await $('.za-consent').count(),0);
-      assert((await $('#group [role=status]').innerText()).includes('Kubo'));
+      // The Canvas toolbar has a separate live region in this editor.
+      assert((await $('#group .za-edit [role=status]').innerText()).includes('Kubo'));
       await $('#group textarea').fill('文'.repeat(646)+'AB');
       await choose('#group',{name:'tiny.png',mimeType:'image/png',buffer:Buffer.from('synthetic image')});
       await approve();
