@@ -188,6 +188,10 @@ pub(super) fn review(mut input: Input, ua: &str, ta: &str) -> Result<Plan, Strin
 }
 pub(super) fn as_json(plan: &Plan) -> Value {
     let p = &plan.input;
+    // Equivalent to standalone -t N with no --cpu-priority on Max. Keep
+    // yielding enabled, and never elevate above the user's normal priority.
+    // Select by the reviewed tier, even when two tiers round to the same size.
+    let priority = (p.tier != "max").then_some(1);
     let cpus = vec![-1; plan.threads];
     let mut connection = json!({"algo":"rx/zecnero2","url":p.server,"user":plan.login,
         "pass":"x","keepalive":true,"tls":p.tls,"enabled":true,"nicehash":false});
@@ -203,7 +207,7 @@ pub(super) fn as_json(plan: &Plan) -> Value {
         "donate-level":0,"syslog":false,"log-file":null,"http":{"enabled":false},
         "randomx":{"mode":"fast","init":plan.threads,"rdmsr":false,"wrmsr":false,
             "1gb-pages":false,"numa":false},
-        "cpu":{"enabled":true,"huge-pages":false,"huge-pages-jit":false,"priority":1,"yield":true,
+        "cpu":{"enabled":true,"huge-pages":false,"huge-pages-jit":false,"priority":priority,"yield":true,
             "rx/zecnero2":cpus,"rx":cpus,"*":cpus},
         "opencl":false,"cuda":false,"pools":[connection]
     })
@@ -226,6 +230,39 @@ mod tests {
             kind: "N1".into(),
             payout: n1(),
             manual: false,
+        }
+    }
+    #[test]
+    fn max_uses_the_default_scheduler_without_changing_pool_or_safety_settings() {
+        assert_eq!(tiers(12), [3, 6, 12]);
+        let mut input = rabid();
+        let mut reference = None;
+        for (index, tier) in ["eco", "balanced", "max"].into_iter().enumerate() {
+            input.tier = tier.into();
+            let mut plan = review(input.clone(), "", &n1()).unwrap();
+            assert_eq!(plan.threads, threads()[index]);
+            plan.threads = tiers(12)[index];
+            let cfg = as_json(&plan);
+            let cpu = &cfg["cpu"];
+            assert_eq!(
+                cpu["priority"],
+                if tier == "max" { Value::Null } else { json!(1) }
+            );
+            for profile in ["rx/zecnero2", "rx", "*"] {
+                assert_eq!(cpu[profile], json!(vec![-1; plan.threads]));
+            }
+            assert_eq!(cpu["yield"], true);
+            assert_eq!(cfg["randomx"]["init"], plan.threads);
+            assert_eq!(cfg["randomx"]["mode"], "fast");
+            assert_eq!(cfg["randomx"]["wrmsr"], false);
+            assert_eq!(cfg["randomx"]["rdmsr"], false);
+            assert_eq!(cpu["huge-pages"], false);
+            assert_eq!(cfg["donate-level"], 0);
+            assert_eq!(cfg["http"]["enabled"], false);
+            assert_eq!(
+                &cfg["pools"],
+                reference.get_or_insert_with(|| cfg["pools"].clone())
+            );
         }
     }
     #[test]

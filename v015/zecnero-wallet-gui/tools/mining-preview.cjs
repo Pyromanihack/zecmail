@@ -7,7 +7,7 @@ function sample(pools,device){
  const ua='nu1…DEMO',ta='N1…DEMO';
  const first=pools[0];
  plan={input:{mode:'pool',tier:'balanced',kind:'nu1',manual:false,payout:ua,worker:'Node-01',server:first.host+':3334',tls:true}};
- const max=device.threads, tiers=[Math.max(1,Math.floor(max/4)),Math.max(1,Math.floor(max/2)),max];
+ const max=device.threads, tiers=[Math.ceil(max/4),Math.ceil(max/2),max];
  const threads=()=>tiers[['eco','balanced','max'].indexOf(plan.input.tier)];
  const seconds=()=>Math.floor((Date.now()-base)/1000);
  let seq,events,history,phase,next,prepared,high,accepted,rejected,jobs,height,latency,diff,stamp;
@@ -54,6 +54,7 @@ function sample(pools,device){
    }else if(phase==='mining'&&seconds()-stamp>=10)speed();
    const live=phase==='mining', s=seconds();
    return {phase,running:active,uptime_secs:active?s:0,hashrate:live?history.at(-1):null,
+     hashrate_60s:live&&history.length>=6?history.slice(-6).reduce((a,b)=>a+b,0)/6:null,
      rate_age_secs:live?s-stamp:null,accepted,rejected,jobs,height,difficulty:diff,
      latency_ms:live?latency:null,threads:live?threads():null,huge_pages:live?threads()+'/'+threads():null,
      dataset_ready_ms:prepared,memory_kib:live?threads()*2048:null,

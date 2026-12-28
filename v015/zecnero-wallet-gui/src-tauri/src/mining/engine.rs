@@ -36,6 +36,7 @@ pub struct Snapshot {
     pub phase: String,
     pub uptime_secs: u64,
     pub hashrate: Option<f64>,
+    pub hashrate_60s: Option<f64>,
     pub rate_age_secs: Option<u64>,
     pub accepted: u64,
     pub rejected: u64,
@@ -60,6 +61,7 @@ impl Default for Snapshot {
             phase: "idle".into(),
             uptime_secs: 0,
             hashrate: None,
+            hashrate_60s: None,
             rate_age_secs: None,
             accepted: 0,
             rejected: 0,
@@ -215,6 +217,7 @@ impl Run {
                 .map(|at| self.data.uptime_secs.saturating_sub(at));
             if self.data.rate_age_secs.is_some_and(|age| age > 45) {
                 self.data.hashrate = None;
+                self.data.hashrate_60s = None;
             }
         }
     }
@@ -397,6 +400,7 @@ impl Snapshot {
         self.height = None;
         self.difficulty = None;
         self.hashrate = None;
+        self.hashrate_60s = None;
         self.rate_age_secs = None;
         self.latency_ms = None;
     }
@@ -475,6 +479,7 @@ impl Snapshot {
                 self.phase = "initializing".into();
                 self.clear_worker();
                 self.hashrate = None;
+                self.hashrate_60s = None;
                 self.rate_age_secs = None;
                 self.event("dataset", None);
             }
@@ -515,10 +520,13 @@ impl Snapshot {
                     self.event("ready", Some(n.into()));
                 }
             }
-            ["miner", "speed", "10s/60s/15m", short, _, _, unit, ..]
+            ["miner", "speed", "10s/60s/15m", short, minute, _, unit, ..]
                 if !matches!(self.phase.as_str(), "disconnected" | "connecting") =>
             {
                 self.hashrate = rate(short, unit);
+                // Read both windows from one sample. Never estimate a minute
+                // from a series of overlapping 10-second measurements.
+                self.hashrate_60s = self.hashrate.and_then(|_| rate(minute, unit));
                 self.rate_age_secs = self.hashrate.map(|_| 0);
                 if let Some(h) = self.hashrate {
                     if h > 0.0 {
@@ -669,17 +677,41 @@ mod tests {
     }
 
     #[test]
+    fn minute_rate_matches_standalone_and_clears_with_worker_and_connection() {
+        let mut s = Snapshot::default();
+        s.observe("cpu READY threads 12/12 (12) huge pages 0% 0/12 memory 24576 KB (3 ms)");
+        assert_eq!(s.threads, Some(12));
+        let sample = "miner speed 10s/60s/15m 3958.6 3956.8 n/a H/s max 3978.7 H/s";
+        assert!(s.observe(sample));
+        assert_eq!((s.hashrate, s.hashrate_60s), (Some(3958.6), Some(3956.8)));
+        assert!(s.observe("miner speed 10s/60s/15m 2.50 3.91 n/a kH/s"));
+        assert_eq!(s.hashrate_60s, Some(3910.0));
+        for missing in ["n/a", "-1", "NaN", "inf"] {
+            assert!(s.observe(&format!("miner speed 10s/60s/15m 2500 {missing} n/a H/s")));
+            assert_eq!(s.hashrate_60s, None);
+        }
+        s.observe(sample);
+        s.observe("randomx init dataset algo rx/zecnero2 (12 threads)");
+        assert_eq!(s.hashrate_60s, None);
+        s.observe(sample);
+        s.observe("net no active pools, stop mining");
+        assert_eq!(s.hashrate_60s, None);
+    }
+
+    #[test]
     fn zero_rate_is_a_sample_but_expiry_and_disconnect_are_distinct() {
         let mut run = Run {
             started: Some(Instant::now()),
             ..Run::default()
         };
-        run.observe("miner speed 10s/60s/15m 0 n/a n/a H/s");
+        run.observe("miner speed 10s/60s/15m 0 1499 n/a H/s");
+        assert_eq!(run.data.hashrate_60s, Some(1499.0));
         assert_eq!(run.data.hashrate, Some(0.0));
         assert_eq!(run.data.rate_age_secs, Some(0));
         run.started = Some(Instant::now() - Duration::from_secs(60));
         run.tick();
         assert_eq!(run.data.hashrate, None);
+        assert_eq!(run.data.hashrate_60s, None);
         assert!(run.data.rate_age_secs.unwrap() > 45);
         run.observe("net no active pools, stop mining");
         run.tick();

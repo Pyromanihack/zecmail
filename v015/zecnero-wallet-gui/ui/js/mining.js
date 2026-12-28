@@ -55,7 +55,7 @@ if(!demo)try{language=localStorage.getItem(langKey)||'en';}catch{}
 const extended=['fr','ja','it','de'];
 if(!['en','zh-CN','ko',...extended].includes(language))language='en';
 const t=k=>window.ZecMiningLang?.[k]?.[extended.indexOf(language)]||dict[k]?.[language==='zh-CN'?0:language==='ko'?1:2]||k;
-const label=(name,s)=>$(name).textContent=s;
+const label=(name,s)=>{const el=$(name);if(el.textContent!==String(s))el.textContent=s;};
 const node=(tag,s,cl='')=>{const n=document.createElement(tag);n.textContent=s;n.className=cl;return n;};
 const put=(n,value)=>label(n,value??'—');
 const time=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
@@ -242,11 +242,19 @@ $('confirm').onclick=async e=>{
 function sessionFlag(active){
  try{if(active)sessionStorage.setItem(key,'1');else sessionStorage.removeItem(key);return true;}catch{return false;}
 }
+// XMRig prints every five seconds. Most dashboard polls have no new data.
+let drawnTrend,drawnEvents,drawnRewards;
 function trend(history){
  const c=$('spark'),d=Math.min(2,devicePixelRatio||1);
- c.width=Math.round(c.clientWidth*d);c.height=Math.round(c.clientHeight*d);
- const ctx=c.getContext('2d'),w=c.width,h=c.height;
- const values=history.slice(-50),max=Math.max(...values,1),min=Math.min(...values,max)*.96;
+ const w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);
+ const values=history.slice(-50),key=[w,h,...values].join(',');
+ if(key===drawnTrend)return;
+ drawnTrend=key;
+ if(c.width!==w)c.width=w;
+ if(c.height!==h)c.height=h;
+ const ctx=c.getContext('2d');
+ ctx.clearRect(0,0,w,h);
+ const max=Math.max(...values,1),min=Math.min(...values,max)*.96;
  ctx.strokeStyle=values.length?'#ffb358':'#44454b';
  ctx.lineWidth=d*1.4;ctx.beginPath();
  if(values.length<2){ctx.moveTo(0,h*.6);ctx.lineTo(w,h*.6);}
@@ -259,26 +267,34 @@ function trend(history){
 }
 function paint(s){
  const was=running;
+ const refreshControls=was!==!!s.running||s.phase!==last.phase||s.threads!==last.threads;
  last=s;running=!!s.running;
  if(!demo&&was!==running)sessionFlag(running);
  const active=running&&s.phase==='mining';
+ // A timed-out telemetry stream clears the chart outside paint().
+ if(active&&!document.body.hasAttribute('data-mining'))drawnTrend=undefined;
  document.body.toggleAttribute('data-running',running);document.body.toggleAttribute('data-mining',active);
  const empty=!s.phase||s.phase==='idle';
  const total=(s.accepted||0)+(s.rejected||0);
  put('rate',hash(active?s.hashrate:null));put('accepted',empty?null:s.accepted);put('rejected',empty?null:s.rejected);
+ put('minuteRate',hash(active&&s.hashrate!=null?s.hashrate_60s:null));
  put('ratio',total?(s.accepted/total*100).toFixed(1)+'%':null);
  put('ping',active&&s.latency_ms!=null?s.latency_ms+' ms':null);put('jobs',empty?null:s.jobs);
  put('height',s.height?'#'+s.height.toLocaleString('en-US'):null);
  label('uptime',time(s.uptime_secs||0));
- trend(active?s.history||[]:[]);
+ trend(active&&s.hashrate!=null?s.history||[]:[]);
  machine.update(s,state);
+ if(refreshControls)update();
+ const events=(s.events||[]).slice(-12).reverse();
+ const eventKey=language+JSON.stringify(events);
+ if(eventKey===drawnEvents)return;
+ drawnEvents=eventKey;
  $('events').replaceChildren();
- if(!s.events?.length)$('events').append(node('p',t('No events yet')));
- for(const e of (s.events||[]).slice(-12).reverse()){
+ if(!events.length)$('events').append(node('p',t('No events yet')));
+ for(const e of events){
    const el=node('div','',e.kind==='accepted'?'good':['rejected','error','disconnected'].includes(e.kind)?'bad':'');
    el.append(node('time',time(e.at_secs)),t(e.kind),e.value==null?'':' '+(e.kind==='speed'?hash(e.value):e.value+(e.kind==='dataset_ready'?' ms':'')));$('events').append(el);
  }
- update();
 }
 let change=0;
 async function poll(){
@@ -288,13 +304,16 @@ async function poll(){
  try{
    const r=await apiCall('status');if(busy||version!==change)return;
    paint(r.snapshot);put('tip',r.tip?'#'+r.tip.toLocaleString('en-US'):null);put('peers',r.peers);
+   const rewardsKey=language+JSON.stringify(r.rewards);
+   if(rewardsKey===drawnRewards)return;
+   drawnRewards=rewardsKey;
    $('rewards').replaceChildren();
    if(!r.rewards.length)$('rewards').append(node('p',t('No recent credits')));
    for(const [height,amount] of r.rewards){
      const s=String(amount).padStart(9,'0');
      line($('rewards'),'#'+height,(s.slice(0,-8)+'.'+s.slice(-8)).replace(/\.?0+$/,'')+' ZMR');
    }
- }catch(e){if(version===change){machine.offline();if(!demo&&e.message==='locked')go('index.html');else error(e);}}
+ }catch(e){if(version===change){drawnTrend=undefined;machine.offline();if(!demo&&e.message==='locked')go('index.html');else error(e);}}
  finally{polling=false;}
 }
 async function init(){
@@ -308,6 +327,7 @@ async function init(){
    $('bridge').checked=i.mode==='bridge';
  }
  paint(data.snapshot);
+ update();
  await poll();
 }
 translate();
@@ -318,6 +338,24 @@ if(demo) for(const button of $$('[data-fire]'))button.onclick=async()=>{
  const frame=await apiCall('example',{kind:button.dataset.fire});
  paint(frame);
 };
-init().then(()=>{const id=setInterval(poll,demo?500:900);window.addEventListener('pagehide',()=>{clearInterval(id);machine.destroy();});})
+init().then(()=>{
+ let timer;
+ function schedule(){
+   clearInterval(timer);
+   // Keep native session liveness checks even when the window is minimized.
+   // A hidden dashboard needs no history, reward list or canvas updates.
+   if(document.hidden&&!demo){
+     timer=setInterval(async()=>{
+       if(running&&!busy&&!polling){
+         try{if(!await apiCall('heartbeat'))await poll();}catch{ /* native watchdog still applies */ }
+       }
+     },10000);
+   }else timer=setInterval(poll,demo?500:900);
+ }
+ function visibility(){schedule();if(!document.hidden)poll();}
+ schedule();
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visibility);machine.destroy();});
+})
  .catch(e=>{error(e);if(!demo&&e.message==='locked')go('index.html');});
 })();

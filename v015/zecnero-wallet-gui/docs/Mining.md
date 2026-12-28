@@ -9,6 +9,14 @@ Open Mining from the desktop Wallet, Inbox or Community sidebar. The wallet must
 3. The default is the wallet's current unified Orchard receiver or transparent mining address, depending on the operator. A manually entered address is preserved across pool changes and is checked by the native wallet library. Check ownership yourself. A checksum cannot prove ownership. For the external bridge the displayed address is a reminder only.
 4. Click **Start mining**, check the review, give consent and confirm. Stop before changing settings. While navigating in the wallet, a floating Stop button is available. Locking the wallet, changing networks, or quitting the app ends mining. There is also a heartbeat timeout if the interface disappears. A fresh wallet session requires a fresh review.
 
+## Compare Max with standalone XMRig
+
+Max uses all available logical threads and leaves the mining thread priority at the XMRig default, as in a standalone run with `-t N` and no priority override. Eco and Balanced keep their lower priority. All modes allow the system to schedule other work. The app keeps MSR writes and huge pages disabled. It does not request administrator rights.
+
+Run one miner at a time. Use the same engine, algorithm, pool, thread count and power settings. Wait for the dataset and at least a minute of samples, then compare several **60s** readings with the middle number on XMRig's `10s/60s/15m` line. A dash means a sample is unavailable. The larger reading and the chart use **10s**. These readings describe local work, independent of how a pool estimates speed from shares.
+
+The five-stage animation stays active at full load. With all worker slots busy it targets 20 frames per second, leaving more time for the miner. Pause FX lets you compare rendering on and off. Minimizing the window suspends the animation and switches the dashboard to a lightweight heartbeat. Wallet and node synchronization continue. CPU temperature, other work and memory bandwidth can affect sustained performance.
+
 ## Pool modes
 
 The list is an offline snapshot from the [Zecnero pool directory](https://zecnero.org/mine/pools). Third parties run their own pools. Verify availability, fee schedules and terms with the operator. K1Pool needs a separate account, so the wallet lists it for reference only. The UI offers only ports whose settlement mode was identified. For custom pools a user must check the actual payment scheme with the operator. A mode selector alone cannot make a pool pay SOLO.
@@ -19,7 +27,7 @@ The list is an offline snapshot from the [Zecnero pool directory](https://zecner
 
 ## Telemetry
 
-The desktop view reads the local CPU model independently of the miner. The thread count in the header shows the worker count reported by the engine next to the number of logical threads available to the application. The dashboard uses a filtered stream of job announcements, difficulty, dataset readiness, worker memory, huge pages, 10-second hashrate samples and share responses. A stale sample or lost connection stops the flow. An accepted share does not establish that a payout occurred. Wallet credits list direct block rewards only.
+The desktop view reads the local CPU model independently of the miner. The thread count in the header shows the worker count reported by the engine next to the number of logical threads available to the application. The dashboard uses a filtered stream of job announcements, difficulty, dataset readiness, worker memory, huge pages, 10-second and 60-second hashrate samples and share responses. A stale sample or lost connection stops the flow. An accepted share does not establish that a payout occurred. Wallet credits list direct block rewards only.
 
 Select any of the five stages to inspect it. The animation represents job input, scratchpad memory, VM execution, the v2 commitment and the pool target. A blue sweep indicates a new job. Green and red responses correspond to accepted and rejected shares. Program markers and memory movement are slowed-down illustrations. The miner does not expose a live instruction trace, nonce values or per-thread memory addresses to this display. Pause FX freezes the view only. Use Stop mining to stop the engine.
 

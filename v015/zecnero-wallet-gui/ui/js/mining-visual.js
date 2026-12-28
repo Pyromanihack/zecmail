@@ -26,11 +26,6 @@ window.MiningVisual=(()=>{
  function arc(g,x,y,rx,ry,color,width=1,start=0,end=TAU,angle=0){
    g.beginPath();g.ellipse(x,y,rx,ry,angle,start,end);stroke(g,color,width);
  }
- function path(g,x,y,r,n=6,a=0){
-   g.beginPath();
-   for(let i=0;i<n;i++){const b=a+i*TAU/n;g.lineTo(x+cos(b)*r,y+sin(b)*r);}
-   g.closePath();
- }
  function sparks(){
    const map={};
    for(const [key,c] of Object.entries(colors)){
@@ -137,7 +132,9 @@ window.MiningVisual=(()=>{
      const edge=job>0.14?ice:gold;
      poly(g,[[-48,-52],[-42,-58],[31,-58],[48,-41],[48,52],[42,58],[-43,58],[-48,53]],edge,k===0?2:1.3,
        grad(g,-46,-60,40,58,'#4c2913','#141318','#1b1010','#452512'));
-     for(let l=-41;l<=42;l+=7)poly(g,[[-46,l],[-40,l]],bright,1);
+     g.beginPath();
+     for(let l=-41;l<=42;l+=7){g.moveTo(-46,l);g.lineTo(-40,l);}
+     stroke(g,bright);
      if(!k){
        for(let m=0;m<7;m++){
          const yy=-39+m*7;
@@ -186,6 +183,9 @@ window.MiningVisual=(()=>{
    }
  }
  // 03 | CPU package. Project each plane with the same rotation and depth.
+ // Pins on a face never overlap. Stroke each finish in one pass.
+ const pins=[[],[]];
+ for(let i=0;i<27;i++)pins[i%5===2?1:0].push((i+.4)/27);
  function core(g,t,material,heat,enabled,which){
    const a=.77+.29*sin(t*.53),c=cos(a),s=sin(a),tilt=.43+.05*cos(t*.48);
    const p=(u,v,h)=>[u*c-v*s,(u*s+v*c)*tilt+h];
@@ -201,12 +201,17 @@ window.MiningVisual=(()=>{
    }
    function plate(h,depth,top){
      const bottom=corners(h+depth),surface=corners(h);
+     const edge=grad(g,0,h,0,h+depth+26,'#683411','#321806','#0c0c0e');
      for(const q of [1,2]){
-       poly(g,[surface[q],surface[q+1],bottom[q+1],bottom[q]],'#eb953d',1.15,grad(g,0,h,0,h+depth+26,'#683411','#321806','#0c0c0e'));
-       for(let i=0;i<27;i++){
-         const u=(i+.4)/27,b=surface[q],d=surface[q+1];
-         const x=b[0]+(d[0]-b[0])*u,y=b[1]+(d[1]-b[1])*u+1;
-         poly(g,[[x,y],[x,y+depth-2]],i%5===2?'#ffedb2':copper,1.8);
+       const b=surface[q],d=surface[q+1];
+       poly(g,[b,d,bottom[q+1],bottom[q]],'#eb953d',1.15,edge);
+       for(let finish=0;finish<pins.length;finish++){
+         g.beginPath();
+         for(const u of pins[finish]){
+           const x=b[0]+(d[0]-b[0])*u,y=b[1]+(d[1]-b[1])*u+1;
+           g.moveTo(x,y);g.lineTo(x,y+depth-2);
+         }
+         stroke(g,finish?'#ffedb2':copper,1.8);
        }
      }
      poly(g,surface,copper,2,top);
@@ -287,20 +292,46 @@ window.MiningVisual=(()=>{
    if(active)flare(g,0,0,17+sin(t*3)*4);
  }
  // 05 | Target scanner. Only the miner's response triggers a check or X.
+ // Cache geometry in diagram coordinates so scaling and highlight colors
+ // stay live. All cells in a row light up together as the scanner passes.
+ function dialGeometry(){
+   const rim=new Path2D(),major=new Path2D(),minor=new Path2D(),rows=[];
+   function hexagon(path,x,y,r){
+     path.moveTo(x+cos(Math.PI/6)*r,y+r*.5);
+     for(let i=1;i<6;i++){
+       const a=Math.PI/6+i*TAU/6;
+       path.lineTo(x+cos(a)*r,y+sin(a)*r);
+     }
+     path.closePath();
+   }
+   hexagon(rim,0,0,80);
+   for(let j=-4;j<=4;j++){
+     const row=new Path2D(),y=j*13.5;
+     for(let i=-4;i<=4;i++){
+       const x=(i+(j&1)*.5)*15.6;
+       if(x*x+y*y<=3680)hexagon(row,x,y,8.3);
+     }
+     rows.push({row,y});
+   }
+   for(let i=0;i<60;i++){
+     const a=i*TAU/60,r=i%5===0?81:87,tick=i%5===0?major:minor;
+     tick.moveTo(cos(a)*r,sin(a)*r);tick.lineTo(cos(a)*91,sin(a)*91);
+   }
+   return {rim,major,minor,rows};
+ }
+ const dial=dialGeometry();
  function target(g,t,result,age,amount){
    const win=result==='accepted',tint=win?'green':'red';
    const mix=result?clamp((2.5-age)*2,0,1):0,ink=mix?colors[tint]:amber;
-   path(g,0,0,80,6,Math.PI/6);g.fillStyle='#120f0c';g.fill();stroke(g,ink,1.4);
-   for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){
-     const x=(i+(j&1)*.5)*15.6,y=j*13.5;
-     if(x*x+y*y>3680)continue;
-     path(g,x,y,8.3,6,Math.PI/6);
-     g.fillStyle=ink+(Math.abs(y-48*sin(t*1.68))<12?'52':'13');g.fill();stroke(g,ink+'56',.68);
+   g.fillStyle='#120f0c';g.fill(dial.rim);
+   g.lineWidth=1.4;g.strokeStyle=ink;g.stroke(dial.rim);
+   const scan=48*sin(t*1.68);
+   g.lineWidth=.68;g.strokeStyle=ink+'56';
+   for(const {row,y} of dial.rows){
+     g.fillStyle=ink+(Math.abs(y-scan)<12?'52':'13');g.fill(row);g.stroke(row);
    }
-   for(let i=0;i<60;i++){
-     const a=i*TAU/60,r=i%5===0?81:87;
-     poly(g,[[cos(a)*r,sin(a)*r],[cos(a)*91,sin(a)*91]],i%5===0?bright:ink+'a9',i%5===0?2:1);
-   }
+   g.lineWidth=2;g.strokeStyle=bright;g.stroke(dial.major);
+   g.lineWidth=1;g.strokeStyle=ink+'a9';g.stroke(dial.minor);
    for(let i=0;i<4;i++){
      const a=i*TAU/4-t*.58;
      arc(g,0,0,97,97,ink,2.4,a,a+.89);
@@ -432,7 +463,7 @@ window.MiningVisual=(()=>{
  }
  function attach(canvas){
    const g=canvas.getContext('2d',{alpha:false}),mat=die(),base=sheet(1,1);
-   let options={},seen=true,closed=false,raf=0,last=0,clock=0,travel=0,build=0,velocity=1;
+   let options={},seen=true,closed=false,raf=0,last=null,due=0,clock=0,travel=0,build=0,velocity=1;
    let pulses={},reply=null,amount=0,scale=1;
    const age=name=>clock-(pulses[name]??-100);
    const kick=name=>clamp(1-age(name)/1.55,0,1);
@@ -499,10 +530,15 @@ window.MiningVisual=(()=>{
      if(closed||!seen||document.hidden)return;
      const moving=!options.paused&&(hashing()||preparing()||
        options.phase==='mining'&&(age(reply)<2.5||age('job')<1.6));
-     if(moving&&last&&now-last<1000/30-1){invalidate();return;}
-     const dt=last?clamp((now-last)*.001,0,.12):0;
-     last=moving?now:0;
+     if(moving&&last!==null&&now<due-1){invalidate();return;}
+     const dt=last!==null?clamp((now-last)*.001,0,.12):0;
      if(moving){
+       // At full worker capacity leave more time for hashing. Carry the
+       // fractional frame deadline across refreshes, but skip missed frames.
+       const full=hashing()&&options.capacity>0&&options.threads>=options.capacity;
+       const interval=1000/(full?20:30);
+       due=(last===null||now-due>interval/2?now:due)+interval;
+       last=now;
        clock+=dt;
        if(hashing()){
          // A logarithmic curve keeps small and large CPUs readable.
@@ -511,22 +547,22 @@ window.MiningVisual=(()=>{
          travel+=dt*velocity;
        }
        if(preparing())build+=dt;
-     }
+     }else last=null;
      paint();
      if(moving)invalidate();
    }
    function visibility(){
-     if(document.hidden||!seen){cancelAnimationFrame(raf);raf=last=0;pulses={};reply=null;}
+     if(document.hidden||!seen){cancelAnimationFrame(raf);raf=0;last=null;pulses={};reply=null;}
      else invalidate();
    }
    const resize=new ResizeObserver(invalidate);resize.observe(canvas);
    const watch=new IntersectionObserver(entries=>{seen=entries[0].isIntersecting;visibility();});
    watch.observe(canvas);document.addEventListener('visibilitychange',visibility);
-   function reset(){pulses={};reply=null;last=travel=clock=build=0;velocity=1;invalidate();}
+   function reset(){pulses={};reply=null;last=null;travel=clock=build=0;velocity=1;invalidate();}
    return {
      update(next){
        const changed=Object.keys(next).some(k=>next[k]!==options[k]);
-       if(next.paused!==options.paused||next.phase!==options.phase&&next.phase!=='mining'){pulses={};reply=null;last=0;}
+       if(next.paused!==options.paused||next.phase!==options.phase&&next.phase!=='mining'){pulses={};reply=null;last=null;}
        options=next;if(changed)invalidate();
      },
      event(kind,delta){

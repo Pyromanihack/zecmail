@@ -116,7 +116,7 @@ window.MiningProcess=(()=>{
   function disconnect(){
     if(!last?.running)return;
     offline=true;reset();refresh();
-    text('rate','—');text('ping','—');
+    text('rate','—');text('minuteRate','—');text('ping','—');
     $('spark').getContext('2d').clearRect(0,0,$('spark').width,$('spark').height);
     document.body.removeAttribute('data-mining');
   }

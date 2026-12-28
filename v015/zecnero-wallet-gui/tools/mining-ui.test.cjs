@@ -107,6 +107,13 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  await p.click('[data-mode=solo]');await p.click('#action');
  assert(await p.isDisabled('#confirm'));await shot('Solo-Review');
  await p.check('#consent');await p.click('#confirm');await p.waitForSelector('body[data-mining]');
+ assert.match(await p.textContent('#count'),/^([1-9]\d*) \/ \1$/);
+ assert(await framesDiffer(),'Max must retain active telemetry animation');
+ await p.click('#pauseFx');
+ assert(!(await framesDiffer()),'Max respects Pause FX');
+ assert(await p.locator('body[data-mining]').count());
+ await p.click('#pauseFx');
+ assert(await framesDiffer(),'Max resumes animation');
  await p.click('#action');await p.uncheck('#manual');
  await p.check('#bridge');assert.equal(await p.inputValue('#server'),'127.0.0.1:3333');
  await p.click('[data-mode=pool]');await p.fill('#server','stratum.zecnero.org:3334');
@@ -131,6 +138,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
      if(req.op==='init')return {ua,ta,pools,cpu_model:'Fixture CPU 6-Core',tiers:[3,6,12],component:installed?null:'missing',package:{url:'https://example.invalid/fixture',name:'fixture'},snapshot};
      if(req.op==='install'){installed=true;return true;}
      if(req.op==='status')return {snapshot,rewards:[],tip:400,peers:4};
+     if(req.op==='heartbeat')return run;
      if(req.op==='review')return {id:'one-shot',plan:{input:req.input,threads:3,pool:'Zecnero',pin:'pin',scheme:'PPLNS'}};
      if(req.op==='start'){run=true;return {...snapshot,...window.fixture,running:true,phase:'starting'};}
      if(req.op==='stop'){run=false;return {phase:'stopped',running:false};}
@@ -150,6 +158,7 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  await q.click('#action');await q.check('#consent');await q.click('#confirm');
  await q.waitForSelector('body[data-mining]');
  assert.equal(await q.textContent('#rate'),'3.50 kH/s');assert(await q.isDisabled('#server'));
+ assert.equal(await q.textContent('#minuteRate'),'—');
  assert.deepEqual(await q.evaluate(()=>window.calls.find(c=>c.op==='start')),{op:'start',id:'one-shot',confirmed:true});
  assert.equal(await q.textContent('#v2'),'3.50 kH/s');
  assert.equal(await q.textContent('#v1'),'6 MiB');
@@ -163,9 +172,42 @@ if(shots)fs.mkdirSync(shots,{recursive:true});
  await q.waitForSelector('#announce[data-state="accepted"]');
  assert.match(await q.textContent('#pulseText'),/×2$/);
  await q.waitForSelector('#announce[data-state="mining"]');
+ await q.evaluate(()=>{
+   window.fixture.hashrate=3958.6;window.fixture.hashrate_60s=3956.8;
+   window.lastReceipt=document.querySelector('#events').firstChild;
+ });
+ await q.waitForFunction(()=>document.querySelector('#minuteRate').textContent==='3.96 kH/s');
+ assert.equal(await q.textContent('#rate'),'3.96 kH/s');
+ assert(await q.evaluate(()=>window.lastReceipt===document.querySelector('#events').firstChild));
+ await q.evaluate(()=>{window.fixture.hashrate=2500;});
+ await q.waitForFunction(()=>document.querySelector('#rate').textContent==='2.50 kH/s');
+ assert.equal(await q.textContent('#minuteRate'),'3.96 kH/s');
+ // Use a controlled interval to exercise the hidden-window heartbeat
+ // without depending on the headless browser's background timer policies.
+ const counts=await q.evaluate(async()=>{
+   const before=window.calls.length;
+   const real=window.setInterval;
+   let beat;
+   window.setInterval=(cb,ms,...args)=>{
+     if(ms===10000){beat=cb;return 0;}
+     return real(cb,ms,...args);
+   };
+   try{
+     Object.defineProperty(document,'hidden',{configurable:true,value:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+     await beat();
+     return window.calls.slice(before).map(c=>c.op);
+   }finally{
+     window.setInterval=real;delete document.hidden;
+     document.dispatchEvent(new Event('visibilitychange'));
+   }
+ });
+ assert.deepEqual(counts,['heartbeat']);
+ await q.waitForFunction(()=>window.calls.at(-1).op==='status');
  await q.evaluate(()=>{window.fixture.rate_age_secs=46;window.fixture.hashrate=null;});
  await q.waitForSelector('#announce[data-state="rateOld"]');
  assert.equal(await q.textContent('#v2'),'—');
+ assert.equal(await q.textContent('#minuteRate'),'—');
  await q.click('#action');assert.equal(await q.evaluate(()=>sessionStorage.getItem('zecmail.mining.active')),null);
  assert.deepEqual(errors,[]);
  console.log('PASS desktop mock IPC, separate consent for package and session, token-only start, hashrate, stop');
